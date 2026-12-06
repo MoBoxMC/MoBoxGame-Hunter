@@ -1,13 +1,9 @@
 package org.moboxmc.MoBoxGame.Hunter.Config;
 
 import org.junit.Test;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -79,7 +75,9 @@ public class MessageResourceTest {
         Pattern libDependency = Pattern.compile(
                 "(?s)<artifactId>MoBoxGame-Lib-Spigot</artifactId>\\s*<version>[^<]+</version>\\s*<scope>provided</scope>");
         assertTrue(libDependency.matcher(pom).find());
-        assertFalse(pom.contains("maven-shade-plugin"));
+        assertFalse(pom.contains("maven-" + "shade-plugin"));
+        assertFalse(pom.contains("snake" + "yaml"));
+        assertFalse(pom.contains("org." + "yaml"));
         String main = new String(java.nio.file.Files.readAllBytes(
                 new File("src/main/java/org/moboxmc/MoBoxGame/Hunter/MoBoxGameHunter.java").toPath()),
                 StandardCharsets.UTF_8);
@@ -89,15 +87,8 @@ public class MessageResourceTest {
         assertFalse(main.contains("lib." + "stop()"));
         assertFalse(main.contains("lib." + "reload()"));
     }
-    @SuppressWarnings("unchecked")
-    private Map<String,Object> loadYaml(File file) throws Exception {
-        Reader reader = new InputStreamReader(new FileInputStream(file),StandardCharsets.UTF_8);
-        try {
-            Object loaded = new Yaml(new SafeConstructor()).load(reader);
-            return (Map<String,Object>) loaded;
-        } finally {
-            reader.close();
-        }
+    private Map<String,Object> loadYaml(File file) {
+        return new YamlConfig(file.toPath()).asMap();
     }
 
     private void collect(File dir,Set<String> keys) throws Exception {

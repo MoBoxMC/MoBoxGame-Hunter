@@ -5,8 +5,6 @@ import org.moboxmc.MoBoxGame.Lib.Config.Config;
 import org.moboxmc.MoBoxGame.Lib.Config.ConfigException;
 import org.moboxmc.MoBoxGame.Lib.Config.ConfigService;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,14 +17,12 @@ import java.nio.file.StandardCopyOption;
  *
  * 共享 Lib 插件无法读取 Hunter JAR 内的模板资源，因此模板释放必须使用 Hunter 自身类加载器。
  */
-@SuppressWarnings("deprecation")
 public final class HunterConfigService implements ConfigService {
     private static final String CONFIG_RESOURCE = "moboxgame/hunter/config.yml";
     private static final String MESSAGES_RESOURCE = "moboxgame/hunter/messages.yml";
 
     private final JavaPlugin plugin;
     private final Path dataDirectory;
-    private final Yaml yaml;
     private YamlConfig config;
     private YamlConfig messages;
     private Path messagesPath;
@@ -37,13 +33,12 @@ public final class HunterConfigService implements ConfigService {
         }
         this.plugin = plugin;
         this.dataDirectory = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
-        this.yaml = new Yaml(new SafeConstructor());
         Path configPath = dataDirectory.resolve("config.yml");
         copyIfMissing(configPath,CONFIG_RESOURCE);
-        this.config = new YamlConfig(configPath,yaml);
+        this.config = new YamlConfig(configPath);
         this.messagesPath = resolveInsideDataDirectory(config.getString("messages.file","messages.yml"));
         copyIfMissing(messagesPath,MESSAGES_RESOURCE);
-        this.messages = new YamlConfig(messagesPath,yaml);
+        this.messages = new YamlConfig(messagesPath);
     }
 
     @Override
@@ -69,7 +64,7 @@ public final class HunterConfigService implements ConfigService {
         if (!newMessagesPath.equals(messagesPath)) {
             copyIfMissing(newMessagesPath,MESSAGES_RESOURCE);
             messagesPath = newMessagesPath;
-            messages = new YamlConfig(newMessagesPath,yaml);
+            messages = new YamlConfig(newMessagesPath);
         } else {
             messages.reload();
         }

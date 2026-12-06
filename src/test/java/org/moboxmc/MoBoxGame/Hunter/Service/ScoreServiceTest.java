@@ -16,8 +16,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import static org.junit.Assert.assertEquals;
 
@@ -25,8 +23,7 @@ public class ScoreServiceTest {
     @Test
     public void appliesKillsWinBonusesAndVipMultiplier() throws Exception {
         HunterConfig config = new HunterConfig(new YamlConfig(
-                new File("src/main/resources/moboxgame/hunter/config.yml").toPath(),
-                new Yaml(new SafeConstructor())));
+                new File("src/main/resources/moboxgame/hunter/config.yml").toPath()));
         List<GamePlayer> players = new ArrayList<GamePlayer>();
         UUID hunterId = UUID.randomUUID();
         UUID runnerId = UUID.randomUUID();
