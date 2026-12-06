@@ -1,0 +1,205 @@
+# ============================================================
+# MoBoxGame-Hunter 主配置
+# 目标服务端：Spigot 1.16.1
+# 单服务器单房间；所有玩家可见文本请修改 messages.yml。
+# ============================================================
+
+# 配置结构版本，后续迁移时使用。
+config-version: 1
+
+# 调试日志开关。开启后会输出指南针、雷达和状态机细节。
+debug: false
+
+# Lib 跨服协议配置。修改通道后必须重启服务器。
+protocol:
+  version: 1
+  channel: "moboxgame:network"
+
+# 消息文件。只允许填写插件数据目录内的相对文件名。
+messages:
+  file: "messages.yml"
+
+# 当前游戏服在代理层的唯一 ID。
+server-id: "hunter-01"
+
+# 房间静态信息，用于 MOTD 和 GameFinished 消息。
+room:
+  id: "01"
+  game-id: "hunter"
+  map-id: "map01"
+  display-name: "猎人游戏"
+
+# 游戏人数与阶段时间，单位均为秒。
+game:
+  # 开始游戏所需最少玩家数，必须大于等于 2。
+  min-players: 4
+  # 单房间最多玩家数。
+  max-players: 16
+  # 非满员时的等待时间。第一名玩家进入后开始计时，低于最少人数会重置。
+  waiting-seconds: 60
+  # 满员后最多继续等待的时间。
+  full-wait-seconds: 5
+  # 普通开局倒计时。
+  countdown-seconds: 10
+  # 满员开局倒计时。
+  full-countdown-seconds: 5
+  # 开局保护时间。期间无法移动、受伤或交互。
+  start-protection-seconds: 10
+  # 结算展示时间。倒计时结束后统一返回大厅。
+  ending-seconds: 10
+  # 返回大厅后进入 RESETTING 的保留时间。
+  resetting-seconds: 3
+  # 倒计时阶段是否允许新玩家加入。
+  allow-join-countdown: true
+  # 是否隐藏原版加入/退出提示，使用本插件消息替代。
+  hide-vanilla-join-quit: true
+
+# 角色比例。例如 1:3 表示每 4 名玩家分配 1 名逃亡者、3 名猎人。
+roles:
+  runner-parts: 1
+  hunter-parts: 3
+
+# 出生点。格式：
+#   "世界名,x,y,z,yaw,pitch"
+# 同一角色可以配置多个点，开局时随机选择。
+spawns:
+  # 等待阶段集合点。
+  wait: "world,0,100,0,0,0"
+  # 观察者与已淘汰玩家集合点。
+  spectator: "world,0,100,0,0,0"
+  hunter:
+    - "world,5,100,5,0,0"
+  runner:
+    - "world,20,100,20,0,0"
+  # true 时忽略配置的 Y，改用该列最高方块上方一格。
+  snap-to-ground: false
+
+# 世界切换限制。运行阶段只允许进入白名单世界，并按角色限制维度。
+worlds:
+  allowed-worlds:
+    - "world"
+    - "world_nether"
+    - "world_the_end"
+  runner:
+    allow-nether: true
+    allow-end: true
+  hunter:
+    allow-nether: true
+    allow-end: true
+  # 是否阻止进入未列入 allowed-worlds 的世界。
+  prevent-other-worlds: true
+
+# 世界规则。只修改 Bukkit 中已加载且位于 allowed-worlds 列表内的世界。
+world-rules:
+  waiting:
+    pvp: false
+    difficulty: "PEACEFUL"
+    daylight-cycle: false
+    mob-spawning: false
+    entity-drops: false
+    fire-tick: false
+    mob-griefing: false
+    fall-damage: false
+  running:
+    pvp: true
+    difficulty: "HARD"
+    daylight-cycle: true
+    mob-spawning: true
+    entity-drops: true
+    fire-tick: true
+    mob-griefing: true
+    fall-damage: true
+
+# 指南针追踪。
+compass:
+  enabled: true
+  # 开局自动发放给猎人。
+  give-on-start: true
+  # 自动刷新指南针目标的时间间隔。
+  refresh-seconds: 2
+  # 主动点击指南针后的冷却时间。
+  cooldown-seconds: 10
+  # true 时只追踪同一世界中的逃亡者。
+  same-world-only: true
+  # 是否在主动追踪时显示距离和方向。
+  show-distance: true
+
+# 逃亡者雷达预警。
+radar:
+  enabled: true
+  # 预警半径，单位方块。
+  warn-distance: 50.0
+  # 同一逃亡者两次预警的最小间隔。
+  cooldown-seconds: 15
+  # 扫描间隔。
+  interval-seconds: 2
+
+# 伤害与队伍规则。
+damage:
+  # 是否允许同阵营互伤。
+  team-damage: false
+  # 等待、倒计时、结算阶段是否取消全部玩家伤害。
+  cancel-outside-running: true
+  # 开局保护期间是否取消全部玩家伤害。
+  cancel-during-protection: true
+
+# 重生、淘汰与重连。
+respawn:
+  hunter:
+    # RESPAWN：猎人死亡后可重生；ELIMINATE：猎人死亡即淘汰。
+    mode: "RESPAWN"
+    # 重生后无敌时间。
+    protection-seconds: 8
+    # 是否回到猎人出生点；false 时使用世界默认重生点。
+    at-hunter-spawn: true
+  runner:
+    # 当前玩法固定淘汰；保留配置字段便于后续扩展。
+    mode: "ELIMINATE"
+    protection-seconds: 0
+  # 死亡时是否保留物品。
+  keep-inventory: true
+  # 重连后的短暂保护时间。
+  reconnect-protection-seconds: 8
+  # 玩家掉线后保留角色的宽限时间，超时后自动淘汰。
+  disconnect-grace-seconds: 120
+  # 只有全部猎人淘汰时是否判定逃亡者胜利。
+  runners-win-when-no-hunters: true
+
+# 获胜条件。
+win:
+  # 是否要求末影龙最后击杀者必须是逃亡者。
+  require-runner-dragon-killer: true
+  # 是否允许猎人击杀末影龙（false 时猎人击杀末影龙只会提示无效）。
+  allow-hunter-dragon-kill: false
+
+# 结算积分。实际写入由 MoBoxGame-Level 异步完成；未安装 Level 时只显示本局分数。
+scoring:
+  enabled: true
+  participation: 5
+  hunter-kill-runner: 5
+  runner-kill-hunter: 3
+  hunter-win: 10
+  runner-win: 20
+  dragon-killer-bonus: 10
+  # 是否应用 MoBoxGame-VIP 倍率。
+  vip-multiplier: true
+
+# 结算后返回大厅。
+return:
+  enabled: true
+  # 通过 Lib 向代理发送 RETURN_TO_LOBBY。
+  send-lib-message: true
+  # 同时通过 BungeeCord 标准通道发送 Connect；代理未安装对应处理时可关闭。
+  send-bungee-connect: true
+  lobby-server: "lobby"
+
+# MOTD 状态上报。机器行由 MoBoxGame-Lib 统一编码。
+motd:
+  enabled: true
+  machine-line-enabled: true
+  reserved-slots: 0
+
+# 管理命令调试默认值。生产环境建议保持 false。
+debug-options:
+  allow-role-change-running: true
+  log-state-transitions: true

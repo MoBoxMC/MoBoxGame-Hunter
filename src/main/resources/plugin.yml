@@ -1,0 +1,24 @@
+name: MoBoxGame-Hunter
+version: 0.1.0-SNAPSHOT
+main: org.moboxmc.MoBoxGame.Hunter.MoBoxGameHunter
+api-version: 1.16
+authors: [MoBoxMC]
+description: MoBoxGame 猎人游戏插件，单服务器单房间。
+website: https://github.com/MoBoxMC/MoBoxGame-Hunter
+load: POSTWORLD
+softdepend: [MoBoxGame-Level, MoBoxGame-VIP]
+commands:
+  hunter:
+    description: 猎人游戏主命令
+    usage: /hunter help
+    aliases: [mbh]
+permissions:
+  moboxgame.hunter.play:
+    description: 使用猎人游戏基础命令
+    default: true
+  moboxgame.game.hunter:
+    description: 进入猎人游戏
+    default: true
+  moboxgame.admin.hunter:
+    description: 猎人游戏管理命令
+    default: op

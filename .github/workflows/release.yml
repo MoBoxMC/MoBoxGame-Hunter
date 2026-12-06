@@ -1,0 +1,67 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Hunter
+        uses: actions/checkout@v4
+      - name: Checkout MoBoxGame-Lib
+        uses: actions/checkout@v4
+        with:
+          repository: MoBoxMC/MoBoxGame-Lib
+          path: .deps/MoBoxGame-Lib
+      - name: Checkout MoBoxGame-Level
+        uses: actions/checkout@v4
+        with:
+          repository: MoBoxMC/MoBoxGame-Level
+          path: .deps/MoBoxGame-Level
+      - name: Checkout MoBoxGame-VIP
+        uses: actions/checkout@v4
+        with:
+          repository: MoBoxMC/MoBoxGame-VIP
+          path: .deps/MoBoxGame-VIP
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+      - name: Install MoBoxGame-Lib
+        run: |
+          chmod +x .deps/MoBoxGame-Lib/mvnw
+          .deps/MoBoxGame-Lib/mvnw -B -f .deps/MoBoxGame-Lib/pom.xml install -DskipTests
+      - name: Install MoBoxGame-Level
+        run: |
+          chmod +x .deps/MoBoxGame-Level/mvnw
+          .deps/MoBoxGame-Level/mvnw -B -f .deps/MoBoxGame-Level/pom.xml install -DskipTests
+      - name: Install MoBoxGame-VIP
+        run: |
+          chmod +x .deps/MoBoxGame-VIP/mvnw
+          .deps/MoBoxGame-VIP/mvnw -B -f .deps/MoBoxGame-VIP/pom.xml install -DskipTests
+      - name: Build and test
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean verify
+      - name: Create checksums
+        run: |
+          sha256sum target/MoBoxGame-Hunter.jar > SHA256SUMS.txt
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            target/MoBoxGame-Hunter.jar
+            SHA256SUMS.txt
+            src/main/resources/moboxgame/hunter/config.yml
+            src/main/resources/moboxgame/hunter/messages.yml

@@ -1,0 +1,138 @@
+# ============================================================
+# MoBoxGame-Hunter 中文消息
+# 支持 & 颜色代码、{0} 位置参数和 {name} 命名参数。
+# ============================================================
+prefix: "&b[猎人游戏] &r"
+
+general:
+  no-permission: "&c你没有执行这个操作的权限。"
+  player-only: "&c该命令只能由玩家执行。"
+  player-not-found: "&c找不到在线玩家：&e{0}"
+  unknown-command: "&c未知子命令，请使用 &e/hunter help &c查看帮助。"
+  internal-error: "&c操作失败，请检查服务器控制台日志。"
+  reload-success: "&a配置与消息已重新加载。"
+  reload-failed: "&c配置重载失败：&e{0}"
+
+wait:
+  join: "&a{player} &7加入了游戏 &8(&f{online}&7/&f{max}&8)"
+  quit: "&e{player} &7离开了等待房间 &8(&f{online}&7/&f{max}&8)"
+  not-enough: "&e人数低于最少要求，等待计时已重置。"
+  timer: "&7等待开始：&b{seconds} &7秒 &8| &f{online}&7/&f{max}"
+  full: "&a房间已满，准备开始游戏。"
+  already-running: "&c本局游戏已经开始，你正在以观察者身份加入。"
+  full-reject: "&c房间已满，无法加入本局游戏。"
+
+countdown:
+  start: "&e人数已满足，游戏将在 &b{seconds} &e秒后开始。"
+  tick: "&e游戏即将开始：&b{seconds}"
+  cancelled: "&c人数不足，开局倒计时已取消。"
+  progress: "&7开局倒计时：&b{seconds} &7秒"
+
+game:
+  start: "&a&l游戏开始！"
+  roles-header: "&8&m--------------------------------"
+  hunter-role: "&c你是&l猎人&r&c。使用指南针追踪最近的逃亡者。"
+  runner-role: "&a你是&l逃亡者&r&a。前往末地击杀末影龙即可获胜。"
+  spectator-role: "&7你是观察者，可观看本局游戏。"
+  hunter-list: "&c猎人：&f{players}"
+  runner-list: "&a逃亡者：&f{players}"
+  none: "无"
+  protection: "&e开局保护中，剩余 &b{seconds} &e秒。"
+  run: "&a&l出发！"
+  dragon-hint: "&7逃亡者需要击杀末影龙；猎人需要消灭全部逃亡者。"
+  state-changed: "&7游戏状态：&b{state}"
+
+compass:
+  item-name: "&b逃亡者追踪器"
+  item-lore:
+    - "&7右键刷新最近的逃亡者位置"
+    - "&7冷却时间：&f{cooldown} 秒"
+  no-target: "&c当前没有可追踪的逃亡者。"
+  other-world: "&e最近的逃亡者在 &b{world} &e维度，距离 &b{distance} &e格。"
+  target: "&a最近逃亡者：&f{player} &7| &a距离 &f{distance} &7| &a方向 &f{direction}"
+  cooldown: "&c追踪器冷却中，还需 &e{seconds} &c秒。"
+  given: "&a已获得逃亡者追踪器。"
+  removed: "&7追踪器已移除。"
+
+radar:
+  warning: "&c&l雷达警告！&r&c附近有 &e{count} &c名猎人，最近距离 &e{distance} &c格。"
+  safe: "&7雷达暂时安全。"
+
+world:
+  denied: "&c你当前角色不能进入这个维度或世界。"
+
+damage:
+  team: "&c你不能伤害同阵营玩家。"
+  not-running: "&7游戏尚未开始或已经结束，伤害无效。"
+  spectator: "&7观察者不能参与战斗。"
+
+death:
+  runner-eliminated: "&c逃亡者 &e{player} &c已被淘汰！剩余逃亡者：&e{remaining}"
+  hunter-eliminated: "&c猎人 &e{player} &c已被淘汰！剩余猎人：&e{remaining}"
+  hunter-respawn: "&e猎人 &f{player} &e已死亡，将在出生点重生。"
+  dragon-killer: "&a逃亡者 &e{player} &a击杀了末影龙！"
+
+respawn:
+  protection: "&a你已重生，获得 &b{seconds} &a秒保护时间。"
+  eliminated-spectator: "&7你已被淘汰，现在进入观战模式。"
+
+reconnect:
+  restored: "&a已恢复你的本局角色与位置。"
+  eliminated: "&7你在本局中已被淘汰，现在进入观战模式。"
+  timeout: "&c玩家 &e{player} &c掉线超时，已按淘汰处理。"
+  grace: "&e玩家 &f{player} &e掉线，保留角色 &b{seconds} &e秒。"
+
+win:
+  runners: "&a&l逃亡者胜利！&r&a末影龙已被击杀。"
+  runners-no-hunters: "&a&l逃亡者胜利！&r&a所有猎人均已淘汰。"
+  hunters: "&c&l猎人胜利！&r&c所有逃亡者均已被消灭。"
+  dragon-invalid: "&e末影龙死亡，但最后击杀者不是逃亡者，本局继续。"
+  aborted: "&e本局游戏已被管理员终止。"
+
+end:
+  header: "&8&m--------------------------------"
+  title: "&6&l本局结算"
+  winner: "&e获胜阵营：&f{winner}"
+  player-line: "&7{player} &8| &f{role} &8| &a{kills} 击杀 &8| &b{score} 分"
+  no-score: "&7本局没有可结算的玩家积分。"
+  return: "&e游戏已结束，&b{seconds} &e秒后返回大厅。"
+  returned: "&a正在返回大厅……"
+  lobby-unavailable: "&c代理未响应返回大厅请求，请联系管理员。"
+
+score:
+  level-unavailable: "&7未检测到 MoBoxGame-Level，本局积分仅作展示。"
+  vip-multiplier: "&7VIP 倍率：&f{x}"
+  awarded: "&a本局获得 &e{points} &a积分。"
+  awarded-vip: "&a本局获得 &e{points} &a积分 &7(VIP x{x})。"
+
+command:
+  help-header: "&8&m-------- &b猎人游戏命令 &8&m--------"
+  help-player: "&e/hunter status &7查看房间状态"
+  help-list: "&e/hunter list &7查看本局玩家"
+  help-admin: "&e/hunter start|stop|skip|role|reload|debug &7管理员命令"
+  status: "&7状态：&b{state} &8| &7玩家：&b{online}&7/&b{max} &8| &7倒计时：&b{timer}s"
+  list-header: "&8&m-------- &b本局名单 &8&m--------"
+  list-player: "&7- &f{player} &8[&b{role}&8] &7{status}"
+  start-requested: "&a已请求立即开始游戏。"
+  stop-requested: "&e已终止当前游戏。"
+  skip-done: "&a已跳过当前倒计时。"
+  role-set: "&a已将 &e{player} &a设置为 &b{role}&a。"
+  role-invalid: "&c未知角色，可用值：hunter、runner、spectator。"
+  role-change-closed: "&c当前阶段不允许修改角色。"
+  debug-header: "&8&m-------- &bHunter Debug &8&m--------"
+  debug-state: "&7state=&b{state}&7, participants=&b{players}&7, match=&b{match}"
+  debug-compass-reset: "&a已重置 &e{player} &a的指南针冷却。"
+  debug-win-requested: "&a已强制触发胜利判定：&b{winner}"
+  debug-return-requested: "&a已请求将所有玩家返回大厅。"
+  debug-spawn-teleported: "&a已传送到 &b{role} &a出生点。"
+  no-game: "&c当前没有进行中的游戏。"
+
+motd:
+  line1:
+    waiting: "&bMoBoxGame &7| &a等待中"
+    countdown: "&bMoBoxGame &7| &e即将开始"
+    running: "&bMoBoxGame &7| &c游戏进行中"
+    ending: "&bMoBoxGame &7| &6结算中"
+    resetting: "&bMoBoxGame &7| &7重置中"
+    draining: "&bMoBoxGame &7| &c维护中"
+    offline: "&bMoBoxGame &7| &8离线"
