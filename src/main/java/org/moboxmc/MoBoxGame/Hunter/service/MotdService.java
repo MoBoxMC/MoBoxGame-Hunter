@@ -24,7 +24,7 @@ public final class MotdService {
         this.messages = messages;
     }
 
-    public void apply(ServerListPingEvent event,HunterState state,HunterConfig config) {
+    public void apply(ServerListPingEvent event,HunterState state,HunterConfig config,String matchId) {
         if (!config.isMotdEnabled()) {
             return;
         }
@@ -44,6 +44,7 @@ public final class MotdService {
         status.setReserved(config.getMotdReservedSlots());
         status.setMax(config.getMaxPlayers());
         status.setMapId(config.getMapId());
+        status.setMatchId(matchId);
         try {
             event.setMotd(line1 + "\n" + codec.encode(status));
         } catch (RuntimeException e) {

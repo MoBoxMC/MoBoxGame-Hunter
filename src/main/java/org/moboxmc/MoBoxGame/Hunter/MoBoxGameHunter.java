@@ -31,6 +31,7 @@ import org.moboxmc.MoBoxGame.Lib.Protocol.MessageType;
 import org.moboxmc.MoBoxGame.Lib.Protocol.NetworkMessage;
 import org.moboxmc.MoBoxGame.Lib.Spigot.SpigotPlatformAdapter;
 
+import java.util.UUID;
 import java.util.logging.Level;
 
 /**
@@ -83,6 +84,31 @@ public final class MoBoxGameHunter extends JavaPlugin {
                     lib.getPlatform().getLogger().warn("收到代理排空通知：" + message.getString("reason"));
                 }
             });
+            lib.getMessageBus().register(MessageType.PLAYER_CONNECT,new MessageHandler() {
+                @Override
+                public void handle(final NetworkMessage message) {
+                    // 只写线程安全映射，不直接触碰 Bukkit API。
+                    gameManager.onProxyConnect(message);
+                }
+            });
+            lib.getMessageBus().register(MessageType.PLAYER_LEAVE_GAME,new MessageHandler() {
+                @Override
+                public void handle(final NetworkMessage message) {
+                    final UUID playerId = firstUuid(message.getString("playerUuid"),message.getString("uuid"));
+                    if (playerId == null) {
+                        lib.getPlatform().getLogger().warn("PLAYER_LEAVE_GAME 缺少有效玩家 UUID");
+                        return;
+                    }
+                    final String reason = message.getString("reason");
+                    final String messageMatchId = message.getString("matchId");
+                    lib.getPlatform().getScheduler().runSync(new Runnable() {
+                        @Override
+                        public void run() {
+                            gameManager.onProxyLeaveGame(playerId,reason,messageMatchId);
+                        }
+                    });
+                }
+            });
             lib.start();
             if (!spawnService.hasUsableSpawn(hunterConfig)) {
                 throw new IllegalStateException("没有可用的等待出生点，请检查 spawns.wait 与 worlds.allowed-worlds");
@@ -95,6 +121,19 @@ public final class MoBoxGameHunter extends JavaPlugin {
         }
     }
 
+    private UUID firstUuid(String... values) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == null || values[i].trim().isEmpty()) {
+                continue;
+            }
+            try {
+                return UUID.fromString(values[i].trim());
+            } catch (IllegalArgumentException ignored) {
+                // 尝试下一个候选字段。
+            }
+        }
+        return null;
+    }
     private LevelScoreHook createLevelHook() {
         if (Bukkit.getPluginManager().isPluginEnabled("MoBoxGame-Level")) {
             try {

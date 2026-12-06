@@ -75,6 +75,7 @@ public final class HunterConfig {
     private final boolean keepInventory;
     private final int reconnectProtectionSeconds;
     private final int disconnectGraceSeconds;
+    private final boolean requireProxyMatchId;
     private final boolean runnersWinWhenNoHunters;
 
     private final boolean requireRunnerDragonKiller;
@@ -163,8 +164,9 @@ public final class HunterConfig {
         this.hunterRespawn = RespawnSettings.read(config,"respawn.hunter","RESPAWN",8,true);
         this.runnerRespawn = RespawnSettings.read(config,"respawn.runner","ELIMINATE",0,false);
         this.keepInventory = config.getBoolean("respawn.keep-inventory",true);
-        this.reconnectProtectionSeconds = config.getInt("respawn.reconnect-protection-seconds",8);
-        this.disconnectGraceSeconds = config.getInt("respawn.disconnect-grace-seconds",120);
+        this.reconnectProtectionSeconds = config.getInt("reconnect.protection-seconds",8);
+        this.disconnectGraceSeconds = config.getInt("reconnect.grace-seconds",120);
+        this.requireProxyMatchId = config.getBoolean("reconnect.require-proxy-match-id",true);
         this.runnersWinWhenNoHunters = config.getBoolean("respawn.runners-win-when-no-hunters",true);
 
         this.requireRunnerDragonKiller = config.getBoolean("win.require-runner-dragon-killer",true);
@@ -339,6 +341,7 @@ public final class HunterConfig {
     public boolean isKeepInventory() { return keepInventory; }
     public int getReconnectProtectionSeconds() { return reconnectProtectionSeconds; }
     public int getDisconnectGraceSeconds() { return disconnectGraceSeconds; }
+    public boolean isRequireProxyMatchId() { return requireProxyMatchId; }
     public boolean isRunnersWinWhenNoHunters() { return runnersWinWhenNoHunters; }
     public boolean isRequireRunnerDragonKiller() { return requireRunnerDragonKiller; }
     public boolean isAllowHunterDragonKill() { return allowHunterDragonKill; }

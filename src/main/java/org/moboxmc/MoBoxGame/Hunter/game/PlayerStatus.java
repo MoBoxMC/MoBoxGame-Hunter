@@ -5,6 +5,6 @@ package org.moboxmc.MoBoxGame.Hunter.game;
  */
 public enum PlayerStatus {
     ALIVE,
-    ELIMINATED,
-    DISCONNECTED
+    RECONNECTING,
+    ELIMINATED
 }

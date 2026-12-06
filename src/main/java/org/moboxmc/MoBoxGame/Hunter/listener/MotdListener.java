@@ -18,6 +18,6 @@ public final class MotdListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPing(ServerListPingEvent event) {
-        plugin.getMotdService().apply(event,plugin.getGameManager().getState(),plugin.getHunterConfig());
+        plugin.getMotdService().apply(event,plugin.getGameManager().getState(),plugin.getHunterConfig(),plugin.getGameManager().getMatchId());
     }
 }

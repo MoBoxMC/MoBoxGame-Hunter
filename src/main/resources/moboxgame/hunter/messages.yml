@@ -77,10 +77,12 @@ respawn:
   eliminated-spectator: "&7你已被淘汰，现在进入观战模式。"
 
 reconnect:
-  restored: "&a已恢复你的本局角色与位置。"
+  restored: "&a已恢复你的本局角色与位置 &7(match {match})。"
   eliminated: "&7你在本局中已被淘汰，现在进入观战模式。"
-  timeout: "&c玩家 &e{player} &c掉线超时，已按淘汰处理。"
-  grace: "&e玩家 &f{player} &e掉线，保留角色 &b{seconds} &e秒。"
+  timeout: "&c玩家 &e{player} &c掉线超时，已按淘汰处理 &7(match {match})。"
+  grace: "&e玩家 &f{player} &e非主动断线，保留角色 &b{seconds} &e秒 &7(match {match})。"
+  stale-match: "&c无法恢复旧对局：本地 {old_match}，当前 {current_match}，代理 {proxy_match}。已转为观战。"
+  active-leave: "&e玩家 &f{player} &e主动离开游戏 &7({reason})。"
 
 win:
   runners: "&a&l逃亡者胜利！&r&a末影龙已被击杀。"
@@ -110,7 +112,7 @@ command:
   help-player: "&e/hunter status &7查看房间状态"
   help-list: "&e/hunter list &7查看本局玩家"
   help-admin: "&e/hunter start|stop|skip|role|reload|debug &7管理员命令"
-  status: "&7状态：&b{state} &8| &7玩家：&b{online}&7/&b{max} &8| &7倒计时：&b{timer}s"
+  status: "&7状态：&b{state} &8| &7Match：&b{match} &8| &7玩家：&b{online}&7/&b{max} &8| &7倒计时：&b{timer}s"
   list-header: "&8&m-------- &b本局名单 &8&m--------"
   list-player: "&7- &f{player} &8[&b{role}&8] &7{status}"
   start-requested: "&a已请求立即开始游戏。"

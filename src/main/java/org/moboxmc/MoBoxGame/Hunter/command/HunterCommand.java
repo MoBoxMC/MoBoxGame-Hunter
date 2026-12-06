@@ -47,6 +47,7 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             GameManager game = plugin.getGameManager();
             Map<String,Object> placeholders = new HashMap<String,Object>();
             placeholders.put("state",game.getState().name());
+            placeholders.put("match",game.getMatchId() == null ? "-" : game.getMatchId());
             placeholders.put("online",String.valueOf(game.getPlayers().size()));
             placeholders.put("max",String.valueOf(plugin.getHunterConfig().getMaxPlayers()));
             placeholders.put("timer",String.valueOf(game.getTimerSeconds()));

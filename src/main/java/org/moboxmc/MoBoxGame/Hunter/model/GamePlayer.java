@@ -23,6 +23,8 @@ public final class GamePlayer {
     private int deaths;
     private boolean dragonKiller;
     private boolean spectatorOnly;
+    private boolean voluntaryLeave;
+    private String matchId;
     private long disconnectedAt;
     private long lastCompassUseAt;
     private long lastRadarWarningAt;
@@ -58,6 +60,10 @@ public final class GamePlayer {
     public void setDragonKiller(boolean dragonKiller) { this.dragonKiller = dragonKiller; }
     public boolean isSpectatorOnly() { return spectatorOnly; }
     public void setSpectatorOnly(boolean spectatorOnly) { this.spectatorOnly = spectatorOnly; }
+    public boolean isVoluntaryLeave() { return voluntaryLeave; }
+    public void setVoluntaryLeave(boolean voluntaryLeave) { this.voluntaryLeave = voluntaryLeave; }
+    public String getMatchId() { return matchId; }
+    public void setMatchId(String matchId) { this.matchId = matchId; }
     public long getDisconnectedAt() { return disconnectedAt; }
     public void setDisconnectedAt(long disconnectedAt) { this.disconnectedAt = disconnectedAt; }
     public long getLastCompassUseAt() { return lastCompassUseAt; }
@@ -77,7 +83,7 @@ public final class GamePlayer {
     }
 
     public boolean isAlive() {
-        return status == PlayerStatus.ALIVE || status == PlayerStatus.DISCONNECTED;
+        return status == PlayerStatus.ALIVE || status == PlayerStatus.RECONNECTING;
     }
 
     public boolean isParticipant() {

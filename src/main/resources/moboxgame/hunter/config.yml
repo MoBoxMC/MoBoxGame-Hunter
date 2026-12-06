@@ -143,7 +143,7 @@ damage:
   # 开局保护期间是否取消全部玩家伤害。
   cancel-during-protection: true
 
-# 重生、淘汰与重连。
+# 重生与淘汰。
 respawn:
   hunter:
     # RESPAWN：猎人死亡后可重生；ELIMINATE：猎人死亡即淘汰。
@@ -158,12 +158,17 @@ respawn:
     protection-seconds: 0
   # 死亡时是否保留物品。
   keep-inventory: true
-  # 重连后的短暂保护时间。
-  reconnect-protection-seconds: 8
-  # 玩家掉线后保留角色的宽限时间，超时后自动淘汰。
-  disconnect-grace-seconds: 120
   # 只有全部猎人淘汰时是否判定逃亡者胜利。
   runners-win-when-no-hunters: true
+
+# 断线重连与主动离开。
+reconnect:
+  # 非主动断线后保留角色、位置和当前对局状态的宽限时间。
+  grace-seconds: 120
+  # 重连恢复后的短暂保护时间。
+  protection-seconds: 8
+  # 是否要求 Proxy 的 PLAYER_CONNECT 提供当前 matchId；开启后缺失或被替换均不恢复旧对局。
+  require-proxy-match-id: true
 
 # 获胜条件。
 win:

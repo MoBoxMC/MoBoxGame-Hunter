@@ -28,7 +28,7 @@ import org.moboxmc.MoBoxGame.Hunter.service.ScoreEntry;
 import org.moboxmc.MoBoxGame.Hunter.service.ScoreService;
 import org.moboxmc.MoBoxGame.Hunter.service.SpawnService;
 import org.moboxmc.MoBoxGame.Hunter.service.WorldRuleService;
-import org.moboxmc.MoBoxGame.Hunter.util.TimeUtil;
+import org.moboxmc.MoBoxGame.Hunter.util.MatchIdGenerator;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
 import org.moboxmc.MoBoxGame.Lib.MoBoxGameLib;
 import org.moboxmc.MoBoxGame.Lib.Platform.LibTask;
@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 猎人游戏单房间状态机与全部玩法规则。
@@ -65,6 +66,8 @@ public final class GameManager {
     private final Random random;
 
     private final Map<UUID,GamePlayer> players;
+    private final Map<UUID,String> pendingProxyMatchIds;
+    private final Map<UUID,Long> pendingProxyReceivedAt;
     private HunterConfig config;
     private HunterState state;
     private LibTask tickTask;
@@ -97,12 +100,15 @@ public final class GameManager {
         this.levelHook = levelHook;
         this.random = new Random();
         this.players = new LinkedHashMap<UUID,GamePlayer>();
+        this.pendingProxyMatchIds = new ConcurrentHashMap<UUID,String>();
+        this.pendingProxyReceivedAt = new ConcurrentHashMap<UUID,Long>();
         this.state = HunterState.WAITING;
     }
 
     public void start() {
         state = HunterState.WAITING;
         waitingRemaining = config.getWaitingSeconds();
+        matchId = MatchIdGenerator.generate();
         worldRules.applyWaiting(config);
         tickTask = lib.getPlatform().getScheduler().runSyncTimer(new Runnable() {
             @Override
@@ -294,11 +300,14 @@ public final class GameManager {
             gamePlayer.setLastCompassUseAt(0L);
             gamePlayer.setLastRadarWarningAt(0L);
             gamePlayer.setProtectionUntil(0L);
+            gamePlayer.setMatchId(matchId);
+            gamePlayer.setVoluntaryLeave(false);
         }
         for (GamePlayer gamePlayer : players.values()) {
             if (gamePlayer.isSpectatorOnly() && gamePlayer.isOnline()) {
                 gamePlayer.setRole(PlayerRole.SPECTATOR);
                 gamePlayer.setStatus(PlayerStatus.ELIMINATED);
+                gamePlayer.setMatchId(matchId);
                 Player spectatorPlayer = gamePlayer.getOnlinePlayer();
                 playerState.clearForGame(spectatorPlayer,GameMode.SPECTATOR);
                 Location spectatorLocation = spawns.spectatorSpawn(config);
@@ -328,7 +337,9 @@ public final class GameManager {
         startedAt = System.currentTimeMillis();
         endedAt = 0L;
         result = null;
-        matchId = config.getRoomId() + "-" + TimeUtil.matchTimestamp(startedAt) + "-" + UUID.randomUUID().toString().substring(0,8);
+        if (matchId == null) {
+            matchId = MatchIdGenerator.generate();
+        }
         lastCompassRefreshAt = 0L;
         openingProtectionActive = config.getStartProtectionSeconds() > 0;
         protectionUntil = openingProtectionActive ? startedAt + config.getStartProtectionSeconds() * 1000L : 0L;
@@ -381,7 +392,7 @@ public final class GameManager {
     private void checkDisconnectTimeouts(long now) {
         List<GamePlayer> snapshot = snapshotPlayers();
         for (GamePlayer gamePlayer : snapshot) {
-            if (gamePlayer.getStatus() != PlayerStatus.DISCONNECTED) {
+            if (gamePlayer.getStatus() != PlayerStatus.RECONNECTING) {
                 continue;
             }
             if (now - gamePlayer.getDisconnectedAt() >= config.getDisconnectGraceSeconds() * 1000L) {
@@ -395,13 +406,122 @@ public final class GameManager {
             return;
         }
         gamePlayer.setStatus(PlayerStatus.ELIMINATED);
+        gamePlayer.addDeath();
+        gamePlayer.setDisconnectedAt(0L);
+        gamePlayer.setGameSnapshot(null);
         Map<String,Object> placeholders = new HashMap<String,Object>();
         placeholders.put("player",gamePlayer.getName());
+        placeholders.put("match",matchId == null ? "-" : matchId);
         broadcast("reconnect.timeout",placeholders);
         announceElimination(gamePlayer);
         checkWinCondition();
     }
 
+    public void onProxyConnect(NetworkMessage message) {
+        if (message == null) {
+            return;
+        }
+        UUID playerId = parseUuid(message.getString("playerUuid"));
+        if (playerId == null) {
+            playerId = parseUuid(message.getString("uuid"));
+        }
+        if (playerId == null) {
+            logger().warn("PLAYER_CONNECT 缺少有效玩家 UUID");
+            return;
+        }
+        String proxyMatchId = message.getString("matchId");
+        Object reconnectValue = message.get("reconnect");
+        long now = System.currentTimeMillis();
+        cleanupPendingProxyMatches(now);
+        if (reconnectValue != null && !message.getBoolean("reconnect",false)) {
+            pendingProxyMatchIds.put(playerId,"!NO_RECONNECT");
+        } else if (proxyMatchId != null && !proxyMatchId.trim().isEmpty()) {
+            pendingProxyMatchIds.put(playerId,proxyMatchId.trim().toUpperCase(java.util.Locale.ROOT));
+        }
+        pendingProxyReceivedAt.put(playerId,Long.valueOf(now));
+    }
+
+    public void onProxyLeaveGame(UUID playerId,String reason,String messageMatchId) {
+        if (playerId == null) {
+            return;
+        }
+        if (messageMatchId != null && !messageMatchId.trim().isEmpty()
+                && (matchId == null || !messageMatchId.trim().equalsIgnoreCase(matchId))) {
+            return;
+        }
+        pendingProxyMatchIds.remove(playerId);
+        pendingProxyReceivedAt.remove(playerId);
+        GamePlayer gamePlayer = players.get(playerId);
+        if (gamePlayer == null || gamePlayer.isVoluntaryLeave()) {
+            return;
+        }
+        Map<String,Object> placeholders = new HashMap<String,Object>();
+        placeholders.put("player",gamePlayer.getName());
+        placeholders.put("reason",reason == null ? "active-leave" : reason);
+        broadcast("reconnect.active-leave",placeholders);
+        if (state == HunterState.WAITING || state == HunterState.COUNTDOWN) {
+            players.remove(playerId);
+            Player online = gamePlayer.getOnlinePlayer();
+            if (online != null) {
+                playerState.restore(gamePlayer);
+            }
+            if (state == HunterState.COUNTDOWN && countOnlineWaitingPlayers() < config.getMinPlayers()) {
+                state = HunterState.WAITING;
+                waitingRemaining = config.getWaitingSeconds();
+                broadcast("countdown.cancelled");
+            }
+            return;
+        }
+        gamePlayer.setVoluntaryLeave(true);
+        gamePlayer.setDisconnectedAt(0L);
+        gamePlayer.setGameSnapshot(null);
+        if (gamePlayer.isParticipant() && gamePlayer.getStatus() != PlayerStatus.ELIMINATED) {
+            gamePlayer.addDeath();
+            gamePlayer.setStatus(PlayerStatus.ELIMINATED);
+            announceElimination(gamePlayer);
+            if (state == HunterState.RUNNING) {
+                checkWinCondition();
+            }
+        }
+        Player online = gamePlayer.getOnlinePlayer();
+        if (online != null) {
+            playerState.restore(gamePlayer);
+            online.setGameMode(GameMode.SPECTATOR);
+            online.setInvulnerable(true);
+        }
+    }
+
+    public String consumeProxyMatchId(UUID playerId) {
+        if (playerId == null) {
+            return null;
+        }
+        cleanupPendingProxyMatches(System.currentTimeMillis());
+        return pendingProxyMatchIds.remove(playerId);
+    }
+
+    private void cleanupPendingProxyMatches(long now) {
+        List<UUID> expired = new ArrayList<UUID>();
+        for (Map.Entry<UUID,Long> entry : pendingProxyReceivedAt.entrySet()) {
+            if (now - entry.getValue().longValue() > config.getDisconnectGraceSeconds() * 1000L) {
+                expired.add(entry.getKey());
+            }
+        }
+        for (UUID uuid : expired) {
+            pendingProxyReceivedAt.remove(uuid);
+            pendingProxyMatchIds.remove(uuid);
+        }
+    }
+
+    private UUID parseUuid(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value.trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
     public void onPlayerJoin(Player player) {
         if (player == null) {
             return;
@@ -411,6 +531,7 @@ public final class GameManager {
             returnService.returnPlayer(player,config,"no-permission");
             return;
         }
+        String proxyMatchId = consumeProxyMatchId(player.getUniqueId());
         if (state == HunterState.ENDING) {
             addSpectator(player);
             player.sendMessage(messages.getWithPrefix("wait.already-running"));
@@ -419,7 +540,7 @@ public final class GameManager {
         if (state == HunterState.RUNNING) {
             GamePlayer existing = players.get(player.getUniqueId());
             if (existing != null && existing.isParticipant()) {
-                reconnectPlayer(player,existing);
+                reconnectPlayer(player,existing,proxyMatchId);
             } else {
                 addSpectator(player);
                 player.sendMessage(messages.getWithPrefix("wait.already-running"));
@@ -445,6 +566,7 @@ public final class GameManager {
         if (existing == null) {
             PlayerSnapshot snapshot = PlayerSnapshot.capture(player);
             existing = new GamePlayer(player.getUniqueId(),player.getName(),PlayerRole.SPECTATOR,PlayerStatus.ALIVE,player.getLocation(),snapshot);
+            existing.setMatchId(matchId);
             players.put(player.getUniqueId(),existing);
             if (waitingRemaining <= 0) {
                 waitingRemaining = config.getWaitingSeconds();
@@ -490,37 +612,65 @@ public final class GameManager {
             return;
         }
         if (state == HunterState.RUNNING || state == HunterState.ENDING) {
+            if (gamePlayer.isVoluntaryLeave()) {
+                gamePlayer.setDisconnectedAt(0L);
+                gamePlayer.setGameSnapshot(null);
+                playerState.restore(gamePlayer);
+                return;
+            }
             if (state == HunterState.RUNNING && gamePlayer.isParticipant() && gamePlayer.getStatus() == PlayerStatus.ALIVE) {
                 gamePlayer.setGameSnapshot(PlayerSnapshot.capture(player));
-                gamePlayer.setStatus(PlayerStatus.DISCONNECTED);
+                gamePlayer.setStatus(PlayerStatus.RECONNECTING);
                 gamePlayer.setDisconnectedAt(System.currentTimeMillis());
                 gamePlayer.setLastLocation(player.getLocation());
                 Map<String,Object> placeholders = new HashMap<String,Object>();
                 placeholders.put("player",player.getName());
                 placeholders.put("seconds",String.valueOf(config.getDisconnectGraceSeconds()));
+                placeholders.put("match",matchId == null ? "-" : matchId);
                 broadcast("reconnect.grace",placeholders);
             }
             playerState.restore(gamePlayer);
         }
     }
 
-    private void reconnectPlayer(Player player,GamePlayer gamePlayer) {
-        gamePlayer.setName(player.getName());
-        gamePlayer.setDisconnectedAt(0L);
-        gamePlayer.setLastLocation(player.getLocation());
-        if (gamePlayer.getStatus() == PlayerStatus.ELIMINATED) {
+    private void reconnectPlayer(Player player,GamePlayer gamePlayer,String proxyMatchId) {
+        if (gamePlayer.isVoluntaryLeave() || gamePlayer.getStatus() == PlayerStatus.ELIMINATED) {
             playerState.restore(gamePlayer);
             player.setGameMode(GameMode.SPECTATOR);
-            Location spectator = spawns.spectatorSpawn(config);
-            if (spectator != null) {
-                player.teleport(spectator);
-            }
+            teleportSpectator(player);
             player.sendMessage(messages.getWithPrefix("reconnect.eliminated"));
             return;
         }
+        long now = System.currentTimeMillis();
+        if (!ReconnectPolicy.canRestore(gamePlayer.getStatus(),gamePlayer.isVoluntaryLeave(),
+                gamePlayer.getMatchId(),matchId,proxyMatchId,config.isRequireProxyMatchId(),gamePlayer.getDisconnectedAt(),now,
+                config.getDisconnectGraceSeconds())) {
+            if (gamePlayer.getStatus() != PlayerStatus.ELIMINATED) {
+                gamePlayer.addDeath();
+            }
+            gamePlayer.setStatus(PlayerStatus.ELIMINATED);
+            gamePlayer.setVoluntaryLeave(true);
+            gamePlayer.setDisconnectedAt(0L);
+            gamePlayer.setGameSnapshot(null);
+            announceElimination(gamePlayer);
+            playerState.restore(gamePlayer);
+            player.setGameMode(GameMode.SPECTATOR);
+            teleportSpectator(player);
+            Map<String,Object> placeholders = new HashMap<String,Object>();
+            placeholders.put("old_match",gamePlayer.getMatchId() == null ? "-" : gamePlayer.getMatchId());
+            placeholders.put("current_match",matchId == null ? "-" : matchId);
+            placeholders.put("proxy_match",proxyMatchId == null ? "-" : proxyMatchId);
+            player.sendMessage(messages.getWithPrefix("reconnect.stale-match",placeholders));
+            checkWinCondition();
+            return;
+        }
+        gamePlayer.setName(player.getName());
         gamePlayer.setStatus(PlayerStatus.ALIVE);
+        gamePlayer.setDisconnectedAt(0L);
+        gamePlayer.setVoluntaryLeave(false);
         if (gamePlayer.getGameSnapshot() != null) {
             gamePlayer.getGameSnapshot().restore(player);
+            gamePlayer.setGameSnapshot(null);
         } else {
             playerState.clearForGame(player,GameMode.SURVIVAL);
         }
@@ -535,13 +685,23 @@ public final class GameManager {
             compass.give(player,config);
         }
         applyProtection(gamePlayer,player,config.getReconnectProtectionSeconds(),"respawn.protection");
-        player.sendMessage(messages.getWithPrefix("reconnect.restored"));
+        Map<String,Object> placeholders = new HashMap<String,Object>();
+        placeholders.put("match",matchId == null ? "-" : matchId);
+        player.sendMessage(messages.getWithPrefix("reconnect.restored",placeholders));
+    }
+
+    private void teleportSpectator(Player player) {
+        Location spectator = spawns.spectatorSpawn(config);
+        if (spectator != null) {
+            player.teleport(spectator);
+        }
     }
 
     private void addSpectator(Player player) {
         GamePlayer existing = players.get(player.getUniqueId());
         if (existing == null) {
             existing = new GamePlayer(player.getUniqueId(),player.getName(),PlayerRole.SPECTATOR,PlayerStatus.ALIVE,player.getLocation(),PlayerSnapshot.capture(player));
+            existing.setMatchId(matchId);
             existing.setSpectatorOnly(true);
             players.put(player.getUniqueId(),existing);
         } else {
@@ -1077,6 +1237,7 @@ public final class GameManager {
     }
 
     private void resetToWaiting() {
+        String previousMatchId = matchId;
         List<GamePlayer> previousPlayers = new ArrayList<GamePlayer>(players.values());
         players.clear();
         state = HunterState.WAITING;
@@ -1086,7 +1247,7 @@ public final class GameManager {
         resettingRemaining = 0;
         protectionUntil = 0L;
         openingProtectionActive = false;
-        matchId = null;
+        matchId = MatchIdGenerator.generateDifferent(previousMatchId);
         result = null;
         startedAt = 0L;
         endedAt = 0L;
@@ -1099,6 +1260,7 @@ public final class GameManager {
             PlayerSnapshot snapshot = previous != null && previous.getSnapshot() != null
                     ? previous.getSnapshot() : PlayerSnapshot.capture(player);
             GamePlayer gamePlayer = new GamePlayer(player.getUniqueId(),player.getName(),PlayerRole.SPECTATOR,PlayerStatus.ALIVE,player.getLocation(),snapshot);
+            gamePlayer.setMatchId(matchId);
             players.put(player.getUniqueId(),gamePlayer);
             playerState.clearForGame(player,GameMode.ADVENTURE);
             Location wait = spawns.waitSpawn(config);
