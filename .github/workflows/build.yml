@@ -52,6 +52,13 @@ jobs:
         run: |
           chmod +x mvnw
           ./mvnw -B clean verify
+      - name: Verify shared Lib packaging
+        run: |
+          if jar tf target/MoBoxGame-Hunter.jar | grep -q '^org/moboxmc/MoBoxGame/Lib/'; then
+            echo "MoBoxGame-Hunter must not bundle MoBoxGame-Lib classes"
+            exit 1
+          fi
+          unzip -p target/MoBoxGame-Hunter.jar plugin.yml | grep -q 'depend: \[MoBoxGame-Lib\]'
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:

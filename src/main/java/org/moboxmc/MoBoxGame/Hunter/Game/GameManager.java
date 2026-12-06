@@ -30,7 +30,9 @@ import org.moboxmc.MoBoxGame.Hunter.Service.SpawnService;
 import org.moboxmc.MoBoxGame.Hunter.Service.WorldRuleService;
 import org.moboxmc.MoBoxGame.Hunter.Util.MatchIdGenerator;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
-import org.moboxmc.MoBoxGame.Lib.MoBoxGameLib;
+import org.moboxmc.MoBoxGame.Lib.API.LibApi;
+import org.moboxmc.MoBoxGame.Lib.Platform.LibLogger;
+import org.moboxmc.MoBoxGame.Lib.Platform.LibScheduler;
 import org.moboxmc.MoBoxGame.Lib.Platform.LibTask;
 import org.moboxmc.MoBoxGame.Lib.Protocol.MessageType;
 import org.moboxmc.MoBoxGame.Lib.Protocol.NetworkMessage;
@@ -55,7 +57,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * 所有 Bukkit 操作均在主线程执行；积分写入通过 Level 异步 API 完成。
  */
 public final class GameManager {
-    private final MoBoxGameLib lib;
+    private final LibApi lib;
+    private final LibLogger logger;
+    private final LibScheduler scheduler;
     private final MessageService messages;
     private final SpawnService spawns;
     private final WorldRuleService worldRules;
@@ -85,12 +89,14 @@ public final class GameManager {
     private String matchId;
     private WinResult result;
 
-    public GameManager(MoBoxGameLib lib,HunterConfig config,SpawnService spawns,
+    public GameManager(LibApi lib,LibLogger logger,LibScheduler scheduler,MessageService messages,HunterConfig config,SpawnService spawns,
                        WorldRuleService worldRules,CompassService compass,RadarService radar,
                        ReturnService returnService,PlayerStateService playerState,ScoreService scoreService,
                        LevelScoreHook levelHook) {
         this.lib = lib;
-        this.messages = lib.getMessages();
+        this.logger = logger;
+        this.scheduler = scheduler;
+        this.messages = messages;
         this.config = config;
         this.spawns = spawns;
         this.worldRules = worldRules;
@@ -112,7 +118,7 @@ public final class GameManager {
         waitingRemaining = config.getWaitingSeconds();
         matchId = MatchIdGenerator.generate();
         worldRules.applyWaiting(config);
-        tickTask = lib.getPlatform().getScheduler().runSyncTimer(new Runnable() {
+        tickTask = scheduler.runSyncTimer(new Runnable() {
             @Override
             public void run() {
                 tick();
@@ -765,7 +771,7 @@ public final class GameManager {
     }
 
     private void scheduleHunterRespawn(final Player player,final GamePlayer gamePlayer) {
-        lib.getPlatform().getScheduler().runSyncLater(new Runnable() {
+        scheduler.runSyncLater(new Runnable() {
             @Override
             public void run() {
                 if (!player.isOnline() || state != HunterState.RUNNING) {
@@ -781,7 +787,7 @@ public final class GameManager {
     }
 
     private void scheduleSpectator(final Player player) {
-        lib.getPlatform().getScheduler().runSyncLater(new Runnable() {
+        scheduler.runSyncLater(new Runnable() {
             @Override
             public void run() {
                 if (!player.isOnline()) {
@@ -1202,7 +1208,7 @@ public final class GameManager {
         try {
             GameFinishedPayload payload = scoreService.buildPayload(players.values(),scores,winResult,config,
                     matchId,config.getRoomId(),startedAt,endedAt);
-            NetworkMessage message = NetworkMessage.create(MessageType.GAME_FINISHED,lib.getServerId(),"proxy");
+            NetworkMessage message = NetworkMessage.create(MessageType.GAME_FINISHED,config.getServerId(),"proxy");
             message.setPayload(lib.getPayloadCodec().encode(payload));
             Player carrier = firstOnlinePlayer();
             if (carrier == null) {
@@ -1358,8 +1364,8 @@ public final class GameManager {
         }
     }
 
-    private org.moboxmc.MoBoxGame.Lib.Platform.LibLogger logger() {
-        return lib.getPlatform().getLogger();
+    private LibLogger logger() {
+        return logger;
     }
 
     public HunterState getState() {

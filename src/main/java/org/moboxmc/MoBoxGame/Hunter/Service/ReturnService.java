@@ -5,7 +5,8 @@ import org.bukkit.plugin.Plugin;
 import org.moboxmc.MoBoxGame.Hunter.Config.HunterConfig;
 import org.moboxmc.MoBoxGame.Hunter.Model.GamePlayer;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
-import org.moboxmc.MoBoxGame.Lib.MoBoxGameLib;
+import org.moboxmc.MoBoxGame.Lib.API.LibApi;
+import org.moboxmc.MoBoxGame.Lib.Platform.LibLogger;
 import org.moboxmc.MoBoxGame.Lib.Protocol.MessageType;
 import org.moboxmc.MoBoxGame.Lib.Protocol.NetworkMessage;
 import org.moboxmc.MoBoxGame.Lib.Protocol.Payload.ReturnToLobbyPayload;
@@ -21,13 +22,17 @@ import java.util.Map;
  */
 public final class ReturnService {
     private final Plugin plugin;
-    private final MoBoxGameLib lib;
+    private final LibApi lib;
+    private final LibLogger logger;
+    private final String serverId;
     private final MessageService messages;
 
-    public ReturnService(Plugin plugin,MoBoxGameLib lib,MessageService messages) {
+    public ReturnService(Plugin plugin,LibApi lib,MessageService messages,LibLogger logger,String serverId) {
         this.plugin = plugin;
         this.lib = lib;
         this.messages = messages;
+        this.logger = logger;
+        this.serverId = serverId;
     }
 
     public void returnPlayers(Collection<GamePlayer> players,HunterConfig config,String reason) {
@@ -63,13 +68,13 @@ public final class ReturnService {
             payload.setPlayerUuid(player.getUniqueId());
             payload.setReason(reason);
             Map<String,Object> encoded = lib.getPayloadCodec().encode(payload);
-            NetworkMessage message = NetworkMessage.create(MessageType.RETURN_TO_LOBBY,lib.getServerId(),"proxy");
+            NetworkMessage message = NetworkMessage.create(MessageType.RETURN_TO_LOBBY,serverId,"proxy");
             message.setPayload(encoded);
             if (!lib.getMessageBus().sendToProxy(player.getUniqueId(),message)) {
-                lib.getPlatform().getLogger().warn("返回大厅 Lib 消息发送失败：" + player.getName());
+                logger.warn("返回大厅 Lib 消息发送失败：" + player.getName());
             }
         } catch (Exception e) {
-            lib.getPlatform().getLogger().warn("返回大厅 Lib 消息构造失败：" + player.getName() + " / " + e.getMessage());
+            logger.warn("返回大厅 Lib 消息构造失败：" + player.getName() + " / " + e.getMessage());
         }
     }
 
@@ -82,9 +87,9 @@ public final class ReturnService {
             output.flush();
             player.sendPluginMessage(plugin,"BungeeCord",bytes.toByteArray());
         } catch (IOException e) {
-            lib.getPlatform().getLogger().warn("返回大厅 BungeeCord 消息失败：" + player.getName() + " / " + e.getMessage());
+            logger.warn("返回大厅 BungeeCord 消息失败：" + player.getName() + " / " + e.getMessage());
         } catch (RuntimeException e) {
-            lib.getPlatform().getLogger().warn("返回大厅 BungeeCord 通道不可用：" + player.getName() + " / " + e.getMessage());
+            logger.warn("返回大厅 BungeeCord 通道不可用：" + player.getName() + " / " + e.getMessage());
         }
     }
 }

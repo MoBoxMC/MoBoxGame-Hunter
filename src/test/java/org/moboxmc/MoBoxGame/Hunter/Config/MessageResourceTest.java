@@ -67,8 +67,28 @@ public class MessageResourceTest {
         assertTrue(permissions.containsKey("moboxgame.hunter.admin"));
         assertFalse(permissions.containsKey("moboxgame.game." + "hunter"));
         assertFalse(permissions.containsKey("moboxgame.admin." + "hunter"));
+        @SuppressWarnings("unchecked")
+        java.util.List<String> depends = (java.util.List<String>) valueAt(root,"depend");
+        assertTrue(depends.contains("MoBoxGame-Lib"));
     }
 
+    @Test
+    public void pomUsesProvidedSharedLibWithoutShade() throws Exception {
+        String pom = new String(java.nio.file.Files.readAllBytes(
+                new File("pom.xml").toPath()),StandardCharsets.UTF_8);
+        Pattern libDependency = Pattern.compile(
+                "(?s)<artifactId>MoBoxGame-Lib-Spigot</artifactId>\\s*<version>[^<]+</version>\\s*<scope>provided</scope>");
+        assertTrue(libDependency.matcher(pom).find());
+        assertFalse(pom.contains("maven-shade-plugin"));
+        String main = new String(java.nio.file.Files.readAllBytes(
+                new File("src/main/java/org/moboxmc/MoBoxGame/Hunter/MoBoxGameHunter.java").toPath()),
+                StandardCharsets.UTF_8);
+        assertTrue(main.contains("Bukkit.getServicesManager().load(LibApi.class)"));
+        assertFalse(main.contains("new " + "MoBoxGameLib"));
+        assertFalse(main.contains("lib." + "start()"));
+        assertFalse(main.contains("lib." + "stop()"));
+        assertFalse(main.contains("lib." + "reload()"));
+    }
     @SuppressWarnings("unchecked")
     private Map<String,Object> loadYaml(File file) throws Exception {
         Reader reader = new InputStreamReader(new FileInputStream(file),StandardCharsets.UTF_8);

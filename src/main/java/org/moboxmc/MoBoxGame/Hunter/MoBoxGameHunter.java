@@ -5,6 +5,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.moboxmc.MoBoxGame.Hunter.Command.HunterCommand;
 import org.moboxmc.MoBoxGame.Hunter.Config.HunterConfig;
+import org.moboxmc.MoBoxGame.Hunter.Config.HunterConfigService;
 import org.moboxmc.MoBoxGame.Hunter.Game.GameManager;
 import org.moboxmc.MoBoxGame.Hunter.Integration.LevelScoreHook;
 import org.moboxmc.MoBoxGame.Hunter.Integration.LevelScoreHookImpl;
@@ -24,51 +25,62 @@ import org.moboxmc.MoBoxGame.Hunter.Service.ReturnService;
 import org.moboxmc.MoBoxGame.Hunter.Service.ScoreService;
 import org.moboxmc.MoBoxGame.Hunter.Service.SpawnService;
 import org.moboxmc.MoBoxGame.Hunter.Service.WorldRuleService;
-import org.moboxmc.MoBoxGame.Lib.Config.YamlConfigService;
+import org.moboxmc.MoBoxGame.Lib.API.LibApi;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
-import org.moboxmc.MoBoxGame.Lib.MoBoxGameLib;
+import org.moboxmc.MoBoxGame.Lib.Message.YamlMessageService;
 import org.moboxmc.MoBoxGame.Lib.Platform.LibLogger;
+import org.moboxmc.MoBoxGame.Lib.Platform.LibScheduler;
 import org.moboxmc.MoBoxGame.Lib.Protocol.MessageHandler;
 import org.moboxmc.MoBoxGame.Lib.Protocol.MessageType;
 import org.moboxmc.MoBoxGame.Lib.Protocol.NetworkMessage;
-import org.moboxmc.MoBoxGame.Lib.Spigot.SpigotPlatformAdapter;
+import org.moboxmc.MoBoxGame.Lib.Spigot.SpigotLogger;
+import org.moboxmc.MoBoxGame.Lib.Spigot.SpigotScheduler;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Level;
 
 /**
  * 猎人游戏插件入口。
  */
 public final class MoBoxGameHunter extends JavaPlugin {
+    private HunterConfigService configService;
+    private MessageService messages;
     private HunterConfig hunterConfig;
-    private MoBoxGameLib lib;
+    private LibApi lib;
+    private LibLogger logger;
+    private LibScheduler scheduler;
     private GameManager gameManager;
     private MotdService motdService;
+    private final List<MessageHandler> registeredHandlers = new ArrayList<MessageHandler>();
 
     @Override
     public void onEnable() {
         try {
-            YamlConfigService configService = new YamlConfigService(
-                    getDataFolder().toPath(),
-                    "moboxgame/hunter/config.yml",
-                    "moboxgame/hunter/messages.yml");
+            configService = new HunterConfigService(this);
             hunterConfig = new HunterConfig(configService.getConfig());
-            SpigotPlatformAdapter platform = new SpigotPlatformAdapter(this,hunterConfig.getServerId());
-            lib = new MoBoxGameLib(platform,configService);
-            LibLogger logger = lib.getPlatform().getLogger();
+            messages = new YamlMessageService(configService.getMessages());
+            logger = new SpigotLogger(getLogger());
             logger.setDebug(hunterConfig.isDebug());
+            scheduler = new SpigotScheduler(this);
+
+            lib = Bukkit.getServicesManager().load(LibApi.class);
+            if (lib == null) {
+                throw new IllegalStateException("MoBoxGame-Lib 未通过 ServicesManager 提供 LibApi");
+            }
 
             LevelScoreHook levelHook = createLevelHook(logger);
             VipBonusHook vipHook = createVipHook(logger);
             SpawnService spawnService = new SpawnService(logger);
             WorldRuleService worldRuleService = new WorldRuleService(logger);
-            CompassService compassService = new CompassService(this,lib.getMessages(),logger);
-            RadarService radarService = new RadarService(lib.getMessages());
-            ReturnService returnService = new ReturnService(this,lib,lib.getMessages());
+            CompassService compassService = new CompassService(this,messages,logger);
+            RadarService radarService = new RadarService(messages);
+            ReturnService returnService = new ReturnService(this,lib,messages,logger,hunterConfig.getServerId());
             PlayerStateService playerStateService = new PlayerStateService();
             ScoreService scoreService = new ScoreService(levelHook,vipHook,logger);
-            motdService = new MotdService(lib.getMotdCodec(),lib.getMessages());
-            gameManager = new GameManager(lib,hunterConfig,spawnService,worldRuleService,compassService,
-                    radarService,returnService,playerStateService,scoreService,levelHook);
+            motdService = new MotdService(lib.getMotdCodec(),messages);
+            gameManager = new GameManager(lib,logger,scheduler,messages,hunterConfig,spawnService,worldRuleService,
+                    compassService,radarService,returnService,playerStateService,scoreService,levelHook);
 
             Bukkit.getPluginManager().registerEvents(new PlayerListener(this),this);
             Bukkit.getPluginManager().registerEvents(new CombatListener(this),this);
@@ -80,8 +92,7 @@ public final class MoBoxGameHunter extends JavaPlugin {
                 command.setTabCompleter(executor);
             }
             Bukkit.getMessenger().registerOutgoingPluginChannel(this,"BungeeCord");
-            registerMessageHandlers(logger);
-            lib.start();
+            registerMessageHandlers();
             if (!spawnService.hasUsableSpawn(hunterConfig)) {
                 throw new IllegalStateException("没有可用的等待出生点，请检查 spawns.wait 与 worlds.allowed-worlds");
             }
@@ -93,26 +104,31 @@ public final class MoBoxGameHunter extends JavaPlugin {
         }
     }
 
-    private void registerMessageHandlers(LibLogger logger) {
-        final GameMessageHandler gameMessages = new GameMessageHandler(lib,gameManager);
-        lib.getMessageBus().register(MessageType.SERVER_DRAINING,new MessageHandler() {
+    private void registerMessageHandlers() {
+        final GameMessageHandler gameMessages = new GameMessageHandler(lib,gameManager,scheduler,logger);
+        registerHandler(MessageType.SERVER_DRAINING,new MessageHandler() {
             @Override
             public void handle(NetworkMessage message) {
                 logger.warn("收到代理排空通知：" + message.getString("reason"));
             }
         });
-        lib.getMessageBus().register(MessageType.PLAYER_CONNECT,new MessageHandler() {
+        registerHandler(MessageType.PLAYER_CONNECT,new MessageHandler() {
             @Override
             public void handle(NetworkMessage message) {
                 gameMessages.handlePlayerConnect(message);
             }
         });
-        lib.getMessageBus().register(MessageType.PLAYER_LEAVE_GAME,new MessageHandler() {
+        registerHandler(MessageType.PLAYER_LEAVE_GAME,new MessageHandler() {
             @Override
             public void handle(NetworkMessage message) {
                 gameMessages.handlePlayerLeaveGame(message);
             }
         });
+    }
+
+    private void registerHandler(MessageType type,MessageHandler handler) {
+        lib.getMessageBus().register(type,handler);
+        registeredHandlers.add(handler);
     }
 
     private LevelScoreHook createLevelHook(LibLogger logger) {
@@ -148,15 +164,15 @@ public final class MoBoxGameHunter extends JavaPlugin {
     }
 
     public void reloadPlugin() {
-        if (lib == null || gameManager == null) {
+        if (configService == null || gameManager == null || messages == null) {
             throw new IllegalStateException("插件尚未启动");
         }
-        LibLogger logger = lib.getPlatform().getLogger();
         String oldServerId = hunterConfig.getServerId();
-        lib.reload();
-        HunterConfig reloaded = new HunterConfig(lib.getConfig());
+        configService.reload();
+        messages.reload();
+        HunterConfig reloaded = new HunterConfig(configService.getConfig());
         if (!oldServerId.equals(reloaded.getServerId())) {
-            logger.warn("server-id 已修改为 " + reloaded.getServerId() + "，重启服务器后 Lib 发送方 ID 才会生效。");
+            logger.warn("server-id 已修改为 " + reloaded.getServerId() + "，重启服务器后跨服消息发送方 ID 才会完全生效。");
         }
         hunterConfig = reloaded;
         logger.setDebug(reloaded.isDebug());
@@ -168,21 +184,28 @@ public final class MoBoxGameHunter extends JavaPlugin {
         if (gameManager != null) {
             gameManager.shutdown();
         }
+        if (scheduler != null) {
+            scheduler.cancelAll();
+        }
         if (lib != null) {
-            lib.stop();
-            lib.getPlatform().getScheduler().cancelAll();
-            lib.getPlatform().getLogger().info("MoBoxGame-Hunter 已停用。");
+            for (MessageHandler handler : registeredHandlers) {
+                lib.getMessageBus().unregister(handler);
+            }
+            registeredHandlers.clear();
+        }
+        Bukkit.getMessenger().unregisterOutgoingPluginChannel(this,"BungeeCord");
+        if (logger != null) {
+            logger.info("MoBoxGame-Hunter 已停用。");
         } else {
             getLogger().info("MoBoxGame-Hunter 已停用。");
         }
-        Bukkit.getMessenger().unregisterOutgoingPluginChannel(this,"BungeeCord");
     }
 
     public HunterConfig getHunterConfig() {
         return hunterConfig;
     }
 
-    public MoBoxGameLib getLib() {
+    public LibApi getLib() {
         return lib;
     }
 
@@ -195,6 +218,6 @@ public final class MoBoxGameHunter extends JavaPlugin {
     }
 
     public MessageService getMessages() {
-        return lib.getMessages();
+        return messages;
     }
 }

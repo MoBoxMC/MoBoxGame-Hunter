@@ -6,7 +6,7 @@
 
     <groupId>org.moboxmc</groupId>
     <artifactId>MoBoxGame-Hunter</artifactId>
-    <version>0.1.1-SNAPSHOT</version>
+    <version>0.1.2-SNAPSHOT</version>
     <packaging>jar</packaging>
 
     <name>MoBoxGame-Hunter</name>
@@ -40,11 +40,12 @@
     </repositories>
 
     <dependencies>
-        <!-- Lib 是普通 Java 库，必须打入插件 JAR。 -->
+        <!-- Lib 由独立 MoBoxGame-Lib 插件提供，业务插件只编译期依赖。 -->
         <dependency>
             <groupId>org.moboxmc</groupId>
             <artifactId>MoBoxGame-Lib-Spigot</artifactId>
             <version>${moboxgame.lib.version}</version>
+            <scope>provided</scope>
         </dependency>
 
         <!-- Level 与 VIP 以独立插件安装，API 只参与编译，不重复打包。 -->
@@ -109,39 +110,7 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.4.1</version>
             </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <version>3.5.3</version>
-                <executions>
-                    <execution>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>shade</goal>
-                        </goals>
-                        <configuration>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <artifactSet>
-                                <includes>
-                                    <include>org.moboxmc:MoBoxGame-Lib-Core</include>
-                                    <include>org.moboxmc:MoBoxGame-Lib-Spigot</include>
-                                </includes>
-                            </artifactSet>
-                            <filters>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <excludes>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                        <exclude>META-INF/MANIFEST.MF</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
+
         </plugins>
     </build>
 </project>

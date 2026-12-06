@@ -17,7 +17,7 @@ MoBoxGame 猎人游戏插件，目标服务端固定为 Spigot 1.16.1，单服�
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-默认使用工作区仓库 `..\.m2repo`，要求先安装 `MoBoxGame-Lib`、`MoBoxGame-Level` 和 `MoBoxGame-VIP` 的本地 Maven 坐标。
+默认使用工作区仓库 `..\.m2repo`，要求先安装 `MoBoxGame-Lib`、`MoBoxGame-Level` 和 `MoBoxGame-VIP` 的本地 Maven 坐标。Hunter JAR 不再打包 Lib，部署时必须同时安装 `MoBoxGame-Lib-Spigot` 共享插件。
 
 ## 参考
 
