@@ -1,17 +1,17 @@
 # ============================================================
 # MoBoxGame-Hunter 中文消息
-# 支持 & 颜色代码、{0} 位置参数和 {name} 命名参数。
+# 支持 & 颜色代码和 {name} 命名参数。
 # ============================================================
-prefix: "&b[猎人游戏] &r"
+prefix: "&b[MoBoxGame] &r"
 
 general:
   no-permission: "&c你没有执行这个操作的权限。"
   player-only: "&c该命令只能由玩家执行。"
-  player-not-found: "&c找不到在线玩家：&e{0}"
+  player-not-found: "&c找不到在线玩家：&e{player}"
   unknown-command: "&c未知子命令，请使用 &e/hunter help &c查看帮助。"
   internal-error: "&c操作失败，请检查服务器控制台日志。"
   reload-success: "&a配置与消息已重新加载。"
-  reload-failed: "&c配置重载失败：&e{0}"
+  reload-failed: "&c配置重载失败：&e{reason}"
 
 wait:
   join: "&a{player} &7加入了游戏 &8(&f{online}&7/&f{max}&8)"

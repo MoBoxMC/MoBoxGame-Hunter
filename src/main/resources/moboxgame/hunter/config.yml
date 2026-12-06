@@ -192,10 +192,10 @@ scoring:
 # 结算后返回大厅。
 return:
   enabled: true
-  # 通过 Lib 向代理发送 RETURN_TO_LOBBY。
+  # 权威返回路径：通过 Lib 向代理发送 RETURN_TO_LOBBY。
   send-lib-message: true
-  # 同时通过 BungeeCord 标准通道发送 Connect；代理未安装对应处理时可关闭。
-  send-bungee-connect: true
+  # 兼容路径：仅当 Lib 返回消息关闭时，才通过 BungeeCord 标准通道发送 Connect。
+  send-bungee-connect: false
   lobby-server: "lobby"
 
 # MOTD 状态上报。机器行由 MoBoxGame-Lib 统一编码。

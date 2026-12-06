@@ -14,11 +14,8 @@ commands:
     aliases: [mbh]
 permissions:
   moboxgame.hunter.play:
-    description: 使用猎人游戏基础命令
+    description: 使用猎人游戏基础命令并进入游戏
     default: true
-  moboxgame.game.hunter:
-    description: 进入猎人游戏
-    default: true
-  moboxgame.admin.hunter:
+  moboxgame.hunter.admin:
     description: 猎人游戏管理命令
     default: op
