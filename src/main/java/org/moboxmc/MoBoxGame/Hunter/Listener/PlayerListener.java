@@ -1,5 +1,6 @@
 package org.moboxmc.MoBoxGame.Hunter.Listener;
 
+import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -26,7 +27,15 @@ public final class PlayerListener implements Listener {
         if (plugin.getHunterConfig().isHideVanillaJoinQuit()) {
             event.setJoinMessage(null);
         }
-        plugin.getGameManager().onPlayerJoin(event.getPlayer());
+        // Bungee 在 PlayerJoinEvent 结束前仍可能处于下游登录握手阶段，延迟一跳再发送聊天和传送包。
+        Bukkit.getScheduler().runTask(plugin,new Runnable() {
+            @Override
+            public void run() {
+                if (event.getPlayer().isOnline()) {
+                    plugin.getGameManager().onPlayerJoin(event.getPlayer());
+                }
+            }
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
