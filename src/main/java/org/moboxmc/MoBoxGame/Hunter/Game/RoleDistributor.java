@@ -41,32 +41,54 @@ public final class RoleDistributor {
 
     public static Assignment distributeWithPreferences(List<RolePreference> preferences,int runnerParts,int hunterParts,
                                                         Random random) {
+        return distributeWithPreferences(preferences,Collections.<Integer>emptySet(),runnerParts,hunterParts,random);
+    }
+
+    public static Assignment distributeWithPreferences(List<RolePreference> preferences,Set<Integer> priorityIndexes,
+                                                        int runnerParts,int hunterParts,Random random) {
         if (preferences == null || preferences.size() < 2) {
             throw new IllegalArgumentException("玩家数至少为 2");
         }
         int playerCount = preferences.size();
         int runnerQuota = runnerCount(playerCount,runnerParts,hunterParts);
         Random source = random == null ? new Random() : random;
-        List<Integer> preferredRunners = new ArrayList<Integer>();
-        List<Integer> preferredHunters = new ArrayList<Integer>();
-        List<Integer> undecided = new ArrayList<Integer>();
+        List<Integer> priorityRunners = new ArrayList<Integer>();
+        List<Integer> normalRunners = new ArrayList<Integer>();
+        List<Integer> normalHunters = new ArrayList<Integer>();
+        List<Integer> priorityHunters = new ArrayList<Integer>();
+        List<Integer> none = new ArrayList<Integer>();
         for (int i = 0; i < playerCount; i++) {
+            Integer index = Integer.valueOf(i);
             RolePreference preference = preferences.get(i);
+            boolean priority = priorityIndexes != null && priorityIndexes.contains(index);
             if (preference == RolePreference.RUNNER) {
-                preferredRunners.add(Integer.valueOf(i));
+                if (priority) {
+                    priorityRunners.add(index);
+                } else {
+                    normalRunners.add(index);
+                }
             } else if (preference == RolePreference.HUNTER) {
-                preferredHunters.add(Integer.valueOf(i));
+                if (priority) {
+                    priorityHunters.add(index);
+                } else {
+                    normalHunters.add(index);
+                }
             } else {
-                undecided.add(Integer.valueOf(i));
+                none.add(index);
             }
         }
-        Collections.shuffle(preferredRunners,source);
-        Collections.shuffle(undecided,source);
-        Collections.shuffle(preferredHunters,source);
+        Collections.shuffle(priorityRunners,source);
+        Collections.shuffle(normalRunners,source);
+        Collections.shuffle(none,source);
+        Collections.shuffle(normalHunters,source);
+        Collections.shuffle(priorityHunters,source);
         Set<Integer> runners = new HashSet<Integer>();
-        fill(runners,preferredRunners,runnerQuota);
-        fill(runners,undecided,runnerQuota);
-        fill(runners,preferredHunters,runnerQuota);
+        //优先玩家的期望先兑现；NONE 不进入优先层；最后才强制补齐 VIP 的相反偏好。
+        fill(runners,priorityRunners,runnerQuota);
+        fill(runners,normalRunners,runnerQuota);
+        fill(runners,none,runnerQuota);
+        fill(runners,normalHunters,runnerQuota);
+        fill(runners,priorityHunters,runnerQuota);
         List<Integer> runnerIndexes = new ArrayList<Integer>(runners);
         List<Integer> hunterIndexes = new ArrayList<Integer>();
         List<Integer> unsatisfied = new ArrayList<Integer>();
@@ -89,7 +111,6 @@ public final class RoleDistributor {
         Collections.sort(unsatisfied);
         return new Assignment(runnerIndexes,hunterIndexes,unsatisfied);
     }
-
     private static void fill(Set<Integer> selected,List<Integer> source,int quota) {
         for (int i = 0; i < source.size() && selected.size() < quota; i++) {
             selected.add(source.get(i));

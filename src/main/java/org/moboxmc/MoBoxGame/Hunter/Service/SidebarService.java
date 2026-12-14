@@ -107,7 +107,7 @@ public final class SidebarService {
         return false;
     }
 
-    private List<String> buildLines(HunterState state,int online,int max,int hunters,int runners,
+    List<String> buildLines(HunterState state,int online,int max,int hunters,int runners,
                                     int timer,int aliveRunners,String matchId) {
         Map<String,Object> placeholders = new HashMap<String,Object>();
         placeholders.put("state",messages.get("sidebar.state." + state.name().toLowerCase(Locale.ROOT)));
@@ -131,6 +131,7 @@ public final class SidebarService {
             lines.add(messages.get("sidebar.line-alive",placeholders));
         }
         lines.add(messages.get("sidebar.line-match",placeholders));
+        lines.add(messages.get("sidebar.footer"));
         return lines;
     }
 

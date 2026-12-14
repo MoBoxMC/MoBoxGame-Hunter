@@ -10,7 +10,8 @@ MoBoxGame 猎人游戏插件，面向 Spigot 1.16.1，单服务器单房间。
 - 在线人数达到最大人数的 75% 时，倒计时会立即缩短为 15 秒。
 - 等待阶段每 2 秒显示房间人数、最少人数和角色比例 Title。
 - 等待玩家可通过快捷栏菜单选择期望成为猎人、逃亡者或保持未选择。
-- 每位玩家拥有独立侧边栏，显示阶段、人数、阵营数量和等待/存活信息。
+- 每位玩家拥有独立侧边栏，显示阶段、人数、阵营数量、等待/存活信息、matchId 和 MoBoxMC 底部标识。
+- 持有 VIP 期望角色优先权限的玩家会优先满足角色偏好；未选择不占优先名额。
 - 默认按 3:7 分配逃亡者和猎人，并保证双方至少各一人；分配时尽量尊重玩家偏好。
 - 每局生成一个 8 位大写 Base36 比赛短 ID。
 - 猎人使用追踪指南针定位最近的逃亡者，主动使用带冷却。
@@ -31,6 +32,7 @@ MoBoxGame 猎人游戏插件，面向 Spigot 1.16.1，单服务器单房间。
 | Java | Java 8 |
 | 必需插件 | MoBoxGame-Lib |
 | 可选积分插件 | MoBoxGame-Level |
+| 可选 Tab 插件 | MoBoxGame-Tab（用于身份占位符） |
 | 可选 VIP 插件 | MoBoxGame-VIP |
 | 代理环境 | BungeeCord 或兼容代理，用于 MOTD 探测、重连和返回大厅 |
 | 客户端版本 | 由 ViaVersion + ViaBackwards 统一处理，不在本插件中判断 |
@@ -135,6 +137,7 @@ plugins/MoBoxGame-Hunter/messages.yml
 |---|---|---|
 | `moboxgame.hunter.play` | true | 使用玩家命令并进入 Hunter |
 | `moboxgame.hunter.admin` | op | 使用管理命令和调试命令 |
+| `moboxgame.hunter.role.vip-priority` | false | 角色分配时优先满足期望角色，`NONE` 不占优先名额 |
 
 OP 仅通过服务端权限系统获得权限，不建议直接绕过 LuckPerms 管理。
 
@@ -163,6 +166,40 @@ OP 仅通过服务端权限系统获得权限，不建议直接绕过 LuckPerms 
 - 主动离开会立即刷新猎人与逃亡者的胜负条件。
 - 之后被 Proxy 传回大厅时，不会再次恢复旧比赛或建立重连。
 
+## Tab 身份占位符
+
+安装并启用 `MoBoxGame-Tab` 后，Hunter 会自动通过 Bukkit ServicesManager 注册 `TabPlaceholderProvider` API 1.0。可用占位符：
+
+| 占位符 | 示例 | 说明 |
+|---|---|---|
+| `{role}` | `猎人`、`逃亡者`、`观战`、`等待中` | 无颜色身份文本 |
+| `{role_colored}` | `&c猎人`、`&a逃亡者`、`&7观战`、`&e等待中` | 带颜色身份文本 |
+| `{role_id}` | `HUNTER`、`RUNNER`、`SPECTATOR`、`WAITING` | 机器可读身份 ID |
+
+等待和倒计时阶段统一显示 `等待中 / WAITING`。开局后按最终角色显示；淘汰转为观战后实时显示 `观战 / SPECTATOR`。
+
+推荐生产 Tab 名称格式示例：
+
+```yaml
+player-list:
+  name-format: "{title_colored}{role_colored} &f{player} &7{ping}ms"
+```
+
+身份颜色、文字和侧边栏底部可在 `messages.yml` 中配置：
+
+```yaml
+tab:
+  role-colored:
+    hunter: "&c猎人"
+    runner: "&a逃亡者"
+    spectator: "&7观战"
+    waiting: "&e等待中"
+
+sidebar:
+  footer: "&e=+[&6 mc.moboxmc.cn &e]+="
+```
+
+`sidebar.footer` 始终作为 Hunter 侧边栏最后一行，默认不包含删除线样式。
 ## MOTD 与返回大厅
 
 - 等待、倒计时、运行、结束和重置阶段会通过 MOTD 上报当前房间状态。

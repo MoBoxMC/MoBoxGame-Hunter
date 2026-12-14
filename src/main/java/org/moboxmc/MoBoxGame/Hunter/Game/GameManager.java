@@ -51,10 +51,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -367,11 +369,17 @@ public final class GameManager {
             return;
         }
         List<RolePreference> preferences = new ArrayList<RolePreference>(onlinePlayers.size());
-        for (GamePlayer gamePlayer : onlinePlayers) {
+        Set<Integer> priorityIndexes = new HashSet<Integer>();
+        for (int i = 0; i < onlinePlayers.size(); i++) {
+            GamePlayer gamePlayer = onlinePlayers.get(i);
             preferences.add(gamePlayer.getPreferredRole());
+            Player online = gamePlayer.getOnlinePlayer();
+            if (online != null && online.hasPermission(config.getVipPriorityPermission())) {
+                priorityIndexes.add(Integer.valueOf(i));
+            }
         }
         RoleDistributor.Assignment assignment = RoleDistributor.distributeWithPreferences(
-                preferences,config.getRunnerParts(),config.getHunterParts(),random);
+                preferences,priorityIndexes,config.getRunnerParts(),config.getHunterParts(),random);
         for (int i = 0; i < onlinePlayers.size(); i++) {
             PlayerRole role = assignment.getRunnerIndexes().contains(Integer.valueOf(i)) ? PlayerRole.RUNNER : PlayerRole.HUNTER;
             GamePlayer gamePlayer = onlinePlayers.get(i);

@@ -13,6 +13,7 @@ import org.moboxmc.MoBoxGame.Hunter.Integration.NoopLevelScoreHook;
 import org.moboxmc.MoBoxGame.Hunter.Integration.NoopVipBonusHook;
 import org.moboxmc.MoBoxGame.Hunter.Integration.VipBonusHook;
 import org.moboxmc.MoBoxGame.Hunter.Integration.VipBonusHookImpl;
+import org.moboxmc.MoBoxGame.Hunter.Integration.TabIntegration;
 import org.moboxmc.MoBoxGame.Hunter.Listener.CombatListener;
 import org.moboxmc.MoBoxGame.Hunter.Listener.MotdListener;
 import org.moboxmc.MoBoxGame.Hunter.Listener.PlayerListener;
@@ -55,6 +56,7 @@ public final class MoBoxGameHunter extends JavaPlugin {
     private LibScheduler scheduler;
     private GameManager gameManager;
     private MotdService motdService;
+    private TabIntegration tabIntegration;
     private final List<MessageHandler> registeredHandlers = new ArrayList<MessageHandler>();
 
     @Override
@@ -87,6 +89,16 @@ public final class MoBoxGameHunter extends JavaPlugin {
             gameManager = new GameManager(lib,logger,scheduler,messages,hunterConfig,spawnService,worldRuleService,
                     compassService,radarService,returnService,playerStateService,scoreService,
                     preferenceMenuService,sidebarService,levelHook);
+            if (Bukkit.getPluginManager().isPluginEnabled("MoBoxGame-Tab")) {
+                try {
+                    tabIntegration = new TabIntegration(this,gameManager,messages);
+                    tabIntegration.register();
+                    logger.info("已向 MoBoxGame-Tab 注册身份占位符。");
+                } catch (Throwable throwable) {
+                    tabIntegration = null;
+                    logger.error("注册 MoBoxGame-Tab 身份占位符失败。",throwable);
+                }
+            }
 
             Bukkit.getPluginManager().registerEvents(new PlayerListener(this),this);
             Bukkit.getPluginManager().registerEvents(new CombatListener(this),this);
@@ -187,6 +199,10 @@ public final class MoBoxGameHunter extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (tabIntegration != null) {
+            tabIntegration.unregister();
+            tabIntegration = null;
+        }
         if (gameManager != null) {
             gameManager.shutdown();
         }

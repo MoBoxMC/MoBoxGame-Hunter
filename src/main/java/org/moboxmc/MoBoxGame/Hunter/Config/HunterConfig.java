@@ -39,6 +39,7 @@ public final class HunterConfig {
     private final int waitingTitleIntervalSeconds;
     private final int runnerParts;
     private final int hunterParts;
+    private final String vipPriorityPermission;
 
     private final LocationSpec waitSpawn;
     private final LocationSpec spectatorSpawn;
@@ -141,6 +142,8 @@ public final class HunterConfig {
 
         this.runnerParts = config.getInt("roles.runner-parts",3);
         this.hunterParts = config.getInt("roles.hunter-parts",7);
+        this.vipPriorityPermission = requireText(config.getString("roles.vip-priority-permission",
+                "moboxgame.hunter.role.vip-priority"),"roles.vip-priority-permission");
 
         this.waitSpawn = LocationSpec.parse(requireText(config.getString("spawns.wait","world,0,100,0,0,0"),"spawns.wait"));
         this.spectatorSpawn = LocationSpec.parse(requireText(config.getString("spawns.spectator","world,0,100,0,0,0"),"spawns.spectator"));
@@ -352,6 +355,7 @@ public final class HunterConfig {
     public int getWaitingTitleIntervalSeconds() { return waitingTitleIntervalSeconds; }
     public int getRunnerParts() { return runnerParts; }
     public int getHunterParts() { return hunterParts; }
+    public String getVipPriorityPermission() { return vipPriorityPermission; }
     public LocationSpec getWaitSpawn() { return waitSpawn; }
     public LocationSpec getSpectatorSpawn() { return spectatorSpawn; }
     public List<LocationSpec> getHunterSpawns() { return hunterSpawns; }

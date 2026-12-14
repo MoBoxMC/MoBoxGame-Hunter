@@ -26,6 +26,10 @@ public class MessageResourceTest {
         Map<String,Object> root = loadYaml(new File("src/main/resources/moboxgame/hunter/messages.yml"));
         assertNotNull(root);
         assertEquals("&b[MoBoxGame] &r",root.get("prefix"));
+        String footer = String.valueOf(valueAt(root,"sidebar.footer"));
+        assertEquals("&e=+[&6 mc.moboxmc.cn &e]+=",footer);
+        assertFalse(footer.contains("&m"));
+        assertFalse(footer.contains("\u00A7m"));
         Set<String> keys = new HashSet<String>();
         collect(new File("src/main/java"),keys);
         List<String> missing = new ArrayList<String>();
@@ -60,6 +64,7 @@ public class MessageResourceTest {
         assertEquals("NETHER_STAR",valueAt(root,"waiting-menu.item"));
         assertEquals(Integer.valueOf(4),valueAt(root,"waiting-menu.slot"));
         assertEquals(Boolean.TRUE,valueAt(root,"sidebar.enabled"));
+        assertEquals("moboxgame.hunter.role.vip-priority",valueAt(root,"roles.vip-priority-permission"));
         assertEquals(Integer.valueOf(1),valueAt(root,"sidebar.refresh-seconds"));
         String text = new String(java.nio.file.Files.readAllBytes(
                 new File("src/main/resources/moboxgame/hunter/config.yml").toPath()),StandardCharsets.UTF_8);
@@ -75,9 +80,14 @@ public class MessageResourceTest {
         assertTrue(permissions.containsKey("moboxgame.hunter.admin"));
         assertFalse(permissions.containsKey("moboxgame.game." + "hunter"));
         assertFalse(permissions.containsKey("moboxgame.admin." + "hunter"));
+        assertTrue(permissions.containsKey("moboxgame.hunter.role.vip-priority"));
+        assertEquals("false",((java.util.Map<?,?>)permissions.get("moboxgame.hunter.role.vip-priority")).get("default").toString());
         @SuppressWarnings("unchecked")
         java.util.List<String> depends = (java.util.List<String>) valueAt(root,"depend");
         assertTrue(depends.contains("MoBoxGame-Lib"));
+        @SuppressWarnings("unchecked")
+        java.util.List<String> softDepends = (java.util.List<String>) valueAt(root,"softdepend");
+        assertTrue(softDepends.contains("MoBoxGame-Tab"));
     }
 
     @Test
@@ -87,6 +97,9 @@ public class MessageResourceTest {
         Pattern libDependency = Pattern.compile(
                 "(?s)<artifactId>MoBoxGame-Lib-Spigot</artifactId>\\s*<version>[^<]+</version>\\s*<scope>provided</scope>");
         assertTrue(libDependency.matcher(pom).find());
+        Pattern tabDependency = Pattern.compile(
+                "(?s)<artifactId>MoBoxGame-Tab</artifactId>\\s*<version>[^<]+</version>\\s*<scope>provided</scope>");
+        assertTrue(tabDependency.matcher(pom).find());
         assertFalse(pom.contains("maven-" + "shade-plugin"));
         assertFalse(pom.contains("snake" + "yaml"));
         assertFalse(pom.contains("org." + "yaml"));

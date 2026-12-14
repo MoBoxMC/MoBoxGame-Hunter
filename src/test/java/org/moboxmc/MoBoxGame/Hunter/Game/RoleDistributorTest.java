@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Random;
 
@@ -64,6 +65,69 @@ public class RoleDistributorTest {
         assertEquals(1,assignment.getRunnerIndexes().size());
         assertEquals(3,assignment.getHunterIndexes().size());
         assertEquals(3,assignment.getUnsatisfiedPreferences().size());
+    }
+    @Test
+    public void vipRunnerPreferenceIsSelectedBeforeNormalRunner() {
+        List<RolePreference> preferences = preferences(RolePreference.RUNNER,RolePreference.RUNNER,
+                RolePreference.NONE,RolePreference.NONE);
+        Set<Integer> priority = new HashSet<Integer>();
+        priority.add(Integer.valueOf(1));
+        RoleDistributor.Assignment assignment = RoleDistributor.distributeWithPreferences(
+                preferences,priority,3,7,new Random(1L));
+        assertTrue(assignment.getRunnerIndexes().contains(Integer.valueOf(1)));
+        assertFalse(assignment.getRunnerIndexes().contains(Integer.valueOf(0)));
+    }
+
+    @Test
+    public void vipHunterPreferenceIsNotForcedWhenNormalRunnerCanFillQuota() {
+        List<RolePreference> preferences = preferences(RolePreference.HUNTER,RolePreference.RUNNER,
+                RolePreference.NONE,RolePreference.NONE);
+        Set<Integer> priority = new HashSet<Integer>();
+        priority.add(Integer.valueOf(0));
+        RoleDistributor.Assignment assignment = RoleDistributor.distributeWithPreferences(
+                preferences,priority,3,7,new Random(2L));
+        assertFalse(assignment.getRunnerIndexes().contains(Integer.valueOf(0)));
+        assertTrue(assignment.getRunnerIndexes().contains(Integer.valueOf(1)));
+        assertTrue(assignment.getUnsatisfiedPreferences().isEmpty());
+    }
+
+    @Test
+    public void priorityOverflowRandomizesWithinPriorityWithoutBreakingQuota() {
+        List<RolePreference> preferences = preferences(RolePreference.RUNNER,RolePreference.RUNNER,
+                RolePreference.RUNNER,RolePreference.RUNNER);
+        Set<Integer> priority = new HashSet<Integer>();
+        for (int i = 0; i < 4; i++) {
+            priority.add(Integer.valueOf(i));
+        }
+        Set<Integer> winners = new HashSet<Integer>();
+        for (int seed = 0; seed < 30; seed++) {
+            RoleDistributor.Assignment assignment = RoleDistributor.distributeWithPreferences(
+                    preferences,priority,3,7,new Random(seed));
+            assertEquals(1,assignment.getRunnerIndexes().size());
+            assertEquals(3,assignment.getUnsatisfiedPreferences().size());
+            winners.addAll(assignment.getRunnerIndexes());
+        }
+        assertTrue(winners.size() > 1);
+    }
+
+    @Test
+    public void priorityNoneDoesNotConsumePreferencePriority() {
+        List<RolePreference> preferences = preferences(RolePreference.NONE,RolePreference.RUNNER,
+                RolePreference.NONE,RolePreference.NONE);
+        Set<Integer> priority = new HashSet<Integer>();
+        priority.add(Integer.valueOf(0));
+        RoleDistributor.Assignment assignment = RoleDistributor.distributeWithPreferences(
+                preferences,priority,3,7,new Random(4L));
+        assertTrue(assignment.getRunnerIndexes().contains(Integer.valueOf(1)));
+        assertFalse(assignment.getRunnerIndexes().contains(Integer.valueOf(0)));
+    }
+
+    private List<RolePreference> preferences(RolePreference... values) {
+        List<RolePreference> result = new ArrayList<RolePreference>();
+        for (RolePreference value : values) {
+            result.add(value);
+        }
+        return result;
     }
     @Test(expected = IllegalArgumentException.class)
     public void rejectsSinglePlayer() {

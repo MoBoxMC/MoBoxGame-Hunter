@@ -92,6 +92,17 @@ waiting-menu:
   selected-message: "&a已将期望角色设为：&f{role}"
   closed-message: "&7已关闭角色偏好菜单"
 
+tab:
+  role:
+    hunter: "猎人"
+    runner: "逃亡者"
+    spectator: "观战"
+    waiting: "等待中"
+  role-colored:
+    hunter: "&c猎人"
+    runner: "&a逃亡者"
+    spectator: "&7观战"
+    waiting: "&e等待中"
 sidebar:
   title: "&b&l猎人游戏"
   state:
@@ -110,6 +121,7 @@ sidebar:
   line-countdown: "&7倒计时 &8» &e{seconds}s"
   line-alive: "&7存活逃亡者 &8» &f{alive}"
   line-match: "&8Match &7{match}"
+  footer: "&e=+[&6 mc.moboxmc.cn &e]+="
 world:
   denied: "&c你当前角色不能进入这个维度或世界。"
 
