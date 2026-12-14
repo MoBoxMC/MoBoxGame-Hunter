@@ -4,11 +4,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.moboxmc.MoBoxGame.Hunter.MoBoxGameHunter;
 
@@ -61,6 +65,25 @@ public final class PlayerListener implements Listener {
         plugin.getGameManager().onPlayerRespawn(event);
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onInventoryClick(InventoryClickEvent event) {
+        plugin.getGameManager().onInventoryClick(event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        plugin.getGameManager().onInventoryDrag(event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDrop(PlayerDropItemEvent event) {
+        plugin.getGameManager().onDrop(event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        plugin.getGameManager().onSwapHands(event);
+    }
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInteract(PlayerInteractEvent event) {
         plugin.getGameManager().onInteract(event);

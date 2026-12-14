@@ -5,6 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.moboxmc.MoBoxGame.Hunter.Game.PlayerRole;
 import org.moboxmc.MoBoxGame.Hunter.Game.PlayerStatus;
+import org.moboxmc.MoBoxGame.Hunter.Game.RolePreference;
 
 import java.util.UUID;
 
@@ -25,6 +26,7 @@ public final class GamePlayer {
     private boolean spectatorOnly;
     private boolean voluntaryLeave;
     private String matchId;
+    private RolePreference preferredRole = RolePreference.NONE;
     private long disconnectedAt;
     private long lastCompassUseAt;
     private long lastRadarWarningAt;
@@ -64,6 +66,8 @@ public final class GamePlayer {
     public void setVoluntaryLeave(boolean voluntaryLeave) { this.voluntaryLeave = voluntaryLeave; }
     public String getMatchId() { return matchId; }
     public void setMatchId(String matchId) { this.matchId = matchId; }
+    public RolePreference getPreferredRole() { return preferredRole; }
+    public void setPreferredRole(RolePreference preferredRole) { this.preferredRole = preferredRole == null ? RolePreference.NONE : preferredRole; }
     public long getDisconnectedAt() { return disconnectedAt; }
     public void setDisconnectedAt(long disconnectedAt) { this.disconnectedAt = disconnectedAt; }
     public long getLastCompassUseAt() { return lastCompassUseAt; }

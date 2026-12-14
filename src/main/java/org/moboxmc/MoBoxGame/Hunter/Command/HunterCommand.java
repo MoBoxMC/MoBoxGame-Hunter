@@ -11,6 +11,7 @@ import org.moboxmc.MoBoxGame.Hunter.Game.GameManager;
 import org.moboxmc.MoBoxGame.Hunter.Model.GamePlayer;
 import org.moboxmc.MoBoxGame.Hunter.Game.PlayerRole;
 import org.moboxmc.MoBoxGame.Hunter.Game.WinResult;
+import org.moboxmc.MoBoxGame.Hunter.Util.HunterText;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
 
 import java.util.ArrayList;
@@ -51,7 +52,7 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             placeholders.put("online",String.valueOf(game.getPlayers().size()));
             placeholders.put("max",String.valueOf(plugin.getHunterConfig().getMaxPlayers()));
             placeholders.put("timer",String.valueOf(game.getTimerSeconds()));
-            sender.sendMessage(messages.getWithPrefix("command.status",placeholders));
+            sender.sendMessage(HunterText.prefixed(messages,"command.status",placeholders));
             return true;
         }
         if ("list".equals(sub)) {
@@ -84,7 +85,7 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             } catch (Exception e) {
                 Map<String,Object> placeholders = new HashMap<String,Object>();
                 placeholders.put("reason",e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-                sender.sendMessage(messages.getWithPrefix("general.reload-failed",placeholders));
+                sender.sendMessage(HunterText.prefixed(messages,"general.reload-failed",placeholders));
             }
             return true;
         }
@@ -97,7 +98,7 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             if (target == null) {
                 Map<String,Object> placeholders = new HashMap<String,Object>();
                 placeholders.put("player",args[1]);
-                sender.sendMessage(messages.getWithPrefix("general.player-not-found",placeholders));
+                sender.sendMessage(HunterText.prefixed(messages,"general.player-not-found",placeholders));
                 return true;
             }
             PlayerRole role = PlayerRole.parse(args[2]);
@@ -112,7 +113,7 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             Map<String,Object> placeholders = new HashMap<String,Object>();
             placeholders.put("player",target.getName());
             placeholders.put("role",role.name());
-            sender.sendMessage(messages.getWithPrefix("command.role-set",placeholders));
+            sender.sendMessage(HunterText.prefixed(messages,"command.role-set",placeholders));
             return true;
         }
         if ("debug".equals(sub)) {
@@ -141,7 +142,7 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             placeholders.put("player",gamePlayer.getName());
             placeholders.put("role",gamePlayer.getRole().name());
             placeholders.put("status",gamePlayer.getStatus().name());
-            sender.sendMessage(messages.getWithPrefix("command.list-player",placeholders));
+            sender.sendMessage(HunterText.prefixed(messages,"command.list-player",placeholders));
         }
     }
 
@@ -154,7 +155,7 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             placeholders.put("state",game.getState().name());
             placeholders.put("players",String.valueOf(game.getPlayers().size()));
             placeholders.put("match",game.getMatchId() == null ? "-" : game.getMatchId());
-            sender.sendMessage(messages.getWithPrefix("command.debug-state",placeholders));
+            sender.sendMessage(HunterText.prefixed(messages,"command.debug-state",placeholders));
             return;
         }
         String action = args[1].toLowerCase(Locale.ROOT);
@@ -166,13 +167,13 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             if (target == null) {
                 Map<String,Object> placeholders = new HashMap<String,Object>();
                 placeholders.put("player",args.length >= 3 ? args[2] : "-");
-                sender.sendMessage(messages.getWithPrefix("general.player-not-found",placeholders));
+                sender.sendMessage(HunterText.prefixed(messages,"general.player-not-found",placeholders));
                 return;
             }
             game.resetCompassCooldown(target.getUniqueId());
             Map<String,Object> placeholders = new HashMap<String,Object>();
             placeholders.put("player",target.getName());
-            sender.sendMessage(messages.getWithPrefix("command.debug-compass-reset",placeholders));
+            sender.sendMessage(HunterText.prefixed(messages,"command.debug-compass-reset",placeholders));
             return;
         }
         if ("win".equals(action) && args.length >= 3) {
@@ -185,7 +186,7 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             game.debugWin(result);
             Map<String,Object> placeholders = new HashMap<String,Object>();
             placeholders.put("winner",result.name());
-            sender.sendMessage(messages.getWithPrefix("command.debug-win-requested",placeholders));
+            sender.sendMessage(HunterText.prefixed(messages,"command.debug-win-requested",placeholders));
             return;
         }
         if ("return".equals(action)) {
@@ -209,7 +210,7 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             }
             Map<String,Object> placeholders = new HashMap<String,Object>();
             placeholders.put("role",role.name());
-            sender.sendMessage(messages.getWithPrefix("command.debug-spawn-teleported",placeholders));
+            sender.sendMessage(HunterText.prefixed(messages,"command.debug-spawn-teleported",placeholders));
             return;
         }
         sender.sendMessage(messages.getWithPrefix("general.unknown-command"));

@@ -16,6 +16,8 @@ import org.moboxmc.MoBoxGame.Hunter.Integration.VipBonusHookImpl;
 import org.moboxmc.MoBoxGame.Hunter.Listener.CombatListener;
 import org.moboxmc.MoBoxGame.Hunter.Listener.MotdListener;
 import org.moboxmc.MoBoxGame.Hunter.Listener.PlayerListener;
+import org.moboxmc.MoBoxGame.Hunter.Menu.PreferenceMenuService;
+import org.moboxmc.MoBoxGame.Hunter.Message.HunterMessageService;
 import org.moboxmc.MoBoxGame.Hunter.Network.GameMessageHandler;
 import org.moboxmc.MoBoxGame.Hunter.Service.CompassService;
 import org.moboxmc.MoBoxGame.Hunter.Service.MotdService;
@@ -23,6 +25,7 @@ import org.moboxmc.MoBoxGame.Hunter.Service.PlayerStateService;
 import org.moboxmc.MoBoxGame.Hunter.Service.RadarService;
 import org.moboxmc.MoBoxGame.Hunter.Service.ReturnService;
 import org.moboxmc.MoBoxGame.Hunter.Service.ScoreService;
+import org.moboxmc.MoBoxGame.Hunter.Service.SidebarService;
 import org.moboxmc.MoBoxGame.Hunter.Service.SpawnService;
 import org.moboxmc.MoBoxGame.Hunter.Service.WorldRuleService;
 import org.moboxmc.MoBoxGame.Lib.API.LibApi;
@@ -59,7 +62,7 @@ public final class MoBoxGameHunter extends JavaPlugin {
         try {
             configService = new HunterConfigService(this);
             hunterConfig = new HunterConfig(configService.getConfig());
-            messages = new YamlMessageService(configService.getMessages());
+            messages = new HunterMessageService(new YamlMessageService(configService.getMessages()));
             logger = new SpigotLogger(getLogger());
             logger.setDebug(hunterConfig.isDebug());
             scheduler = new SpigotScheduler(this);
@@ -79,8 +82,11 @@ public final class MoBoxGameHunter extends JavaPlugin {
             PlayerStateService playerStateService = new PlayerStateService();
             ScoreService scoreService = new ScoreService(levelHook,vipHook,logger);
             motdService = new MotdService(lib.getMotdCodec(),messages);
+            PreferenceMenuService preferenceMenuService = new PreferenceMenuService(this,messages);
+            SidebarService sidebarService = new SidebarService(messages);
             gameManager = new GameManager(lib,logger,scheduler,messages,hunterConfig,spawnService,worldRuleService,
-                    compassService,radarService,returnService,playerStateService,scoreService,levelHook);
+                    compassService,radarService,returnService,playerStateService,scoreService,
+                    preferenceMenuService,sidebarService,levelHook);
 
             Bukkit.getPluginManager().registerEvents(new PlayerListener(this),this);
             Bukkit.getPluginManager().registerEvents(new CombatListener(this),this);

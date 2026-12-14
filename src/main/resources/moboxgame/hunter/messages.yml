@@ -14,6 +14,8 @@ general:
   reload-failed: "&c配置重载失败：&e{reason}"
 
 wait:
+  title: "&b&l等待中"
+  subtitle: "&f{online}&7/&f{max} &8| &7最少 &f{min} &8| &7逃亡者 &f{percent}%"
   join: "&a{player} &7加入了游戏 &8(&f{online}&7/&f{max}&8)"
   quit: "&e{player} &7离开了等待房间 &8(&f{online}&7/&f{max}&8)"
   not-enough: "&e人数低于最少要求，等待计时已重置。"
@@ -23,10 +25,13 @@ wait:
   full-reject: "&c房间已满，无法加入本局游戏。"
 
 countdown:
+  title: "&e&l即将开始"
+  subtitle: "&f{seconds}s &8| &f{online}&7/&f{max} &8| &7逃亡者 &f{percent}%"
   start: "&e人数已满足，游戏将在 &b{seconds} &e秒后开始。"
   tick: "&e游戏即将开始：&b{seconds}"
   cancelled: "&c人数不足，开局倒计时已取消。"
   progress: "&7开局倒计时：&b{seconds} &7秒"
+  shortened: "&e在线人数达到 &b{online}&7/&f{max}&e，开局倒计时缩短为 &b{seconds} &e秒。"
 
 game:
   start: "&a&l游戏开始！"
@@ -40,6 +45,13 @@ game:
   protection: "&e开局保护中，剩余 &b{seconds} &e秒。"
   run: "&a&l出发！"
   dragon-hint: "&7逃亡者需要击杀末影龙；猎人需要消灭全部逃亡者。"
+  preferences-fallback: "&e部分玩家的期望角色无法满足，已按当前比例配额完成分配。"
+  rules-header: "&8&m-------- &b猎人游戏规则 &8&m--------"
+  rules-overview: "&e人数：&f{online}&7/&f{max} &8| &e角色比例：&a逃亡者 {runner_percent}% &7/ &c猎人 {hunter_percent}%"
+  rules-win: "&e胜利：&a逃亡者击杀末影龙 &7或 &c猎人消灭全部逃亡者。"
+  rules-basic: "&7猎人使用指南针追踪逃亡者；逃亡者接近猎人时会收到雷达预警。"
+  rules-hunter-extra: "&c猎人补充：&7阻止逃亡者进入末地，死亡规则与保护时间由服务器配置决定。"
+  rules-runner-extra: "&a逃亡者补充：&7前往末地击杀末影龙；死亡后默认淘汰并转为观战。"
   state-changed: "&7游戏状态：&b{state}"
 
 compass:
@@ -58,6 +70,46 @@ radar:
   warning: "&c&l雷达警告！&r&c附近有 &e{count} &c名猎人，最近距离 &e{distance} &c格。"
   safe: "&7雷达暂时安全。"
 
+waiting-menu:
+  title: "&8选择期望角色"
+  item-name: "&b期望角色"
+  item-lore:
+    - "&7右键打开角色偏好菜单"
+    - "&7当前：&f{current}"
+  hunter-name: "&c期望成为猎人"
+  runner-name: "&a期望成为逃亡者"
+  hunter-lore:
+    - "&7偏好猎人阵营"
+    - "&8最终分配仍受配额限制"
+  runner-lore:
+    - "&7偏好逃亡者阵营"
+    - "&8最终分配仍受配额限制"
+  selected: "&a当前选择"
+  not-selected: "&7点击选择"
+  current-none: "未选择"
+  current-hunter: "猎人"
+  current-runner: "逃亡者"
+  selected-message: "&a已将期望角色设为：&f{role}"
+  closed-message: "&7已关闭角色偏好菜单"
+
+sidebar:
+  title: "&b&l猎人游戏"
+  state:
+    waiting: "等待中"
+    countdown: "即将开始"
+    running: "游戏中"
+    ending: "结算中"
+    resetting: "重置中"
+    draining: "维护中"
+    offline: "离线"
+  line-state: "&7状态 &8» &f{state}"
+  line-players: "&7人数 &8» &f{online}&7/&f{max}"
+  line-hunters: "&c猎人 &8» &f{hunters}"
+  line-runners: "&a逃亡者 &8» &f{runners}"
+  line-waiting: "&7等待 &8» &f{seconds}s"
+  line-countdown: "&7倒计时 &8» &e{seconds}s"
+  line-alive: "&7存活逃亡者 &8» &f{alive}"
+  line-match: "&8Match &7{match}"
 world:
   denied: "&c你当前角色不能进入这个维度或世界。"
 

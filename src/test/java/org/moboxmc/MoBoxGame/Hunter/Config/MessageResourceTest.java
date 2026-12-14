@@ -49,6 +49,18 @@ public class MessageResourceTest {
         assertTrue(root.containsKey("spawns"));
         assertEquals(Boolean.TRUE,valueAt(root,"return.send-lib-message"));
         assertEquals(Boolean.FALSE,valueAt(root,"return.send-bungee-connect"));
+        assertEquals(Integer.valueOf(3),valueAt(root,"game.min-players"));
+        assertEquals(Integer.valueOf(16),valueAt(root,"game.max-players"));
+        assertEquals(Integer.valueOf(30),valueAt(root,"game.countdown-seconds"));
+        assertEquals(Integer.valueOf(75),valueAt(root,"game.countdown-shorten-percent"));
+        assertEquals(Integer.valueOf(15),valueAt(root,"game.countdown-short-seconds"));
+        assertEquals(Integer.valueOf(3),valueAt(root,"roles.runner-parts"));
+        assertEquals(Integer.valueOf(7),valueAt(root,"roles.hunter-parts"));
+        assertEquals(Integer.valueOf(2),valueAt(root,"game.waiting-title-interval-seconds"));
+        assertEquals("NETHER_STAR",valueAt(root,"waiting-menu.item"));
+        assertEquals(Integer.valueOf(4),valueAt(root,"waiting-menu.slot"));
+        assertEquals(Boolean.TRUE,valueAt(root,"sidebar.enabled"));
+        assertEquals(Integer.valueOf(1),valueAt(root,"sidebar.refresh-seconds"));
         String text = new String(java.nio.file.Files.readAllBytes(
                 new File("src/main/resources/moboxgame/hunter/config.yml").toPath()),StandardCharsets.UTF_8);
         assertTrue(text.contains("#"));

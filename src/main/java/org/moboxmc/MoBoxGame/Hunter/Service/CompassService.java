@@ -13,6 +13,7 @@ import org.moboxmc.MoBoxGame.Hunter.Game.PlayerRole;
 import org.moboxmc.MoBoxGame.Hunter.Game.PlayerStatus;
 import org.moboxmc.MoBoxGame.Hunter.Model.GamePlayer;
 import org.moboxmc.MoBoxGame.Hunter.Util.DirectionUtil;
+import org.moboxmc.MoBoxGame.Hunter.Util.HunterText;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
 import org.moboxmc.MoBoxGame.Lib.Platform.LibLogger;
 
@@ -125,7 +126,7 @@ public final class CompassService {
             long remain = (cooldownMillis - (now - usedAt) + 999L) / 1000L;
             Map<String,Object> placeholders = new HashMap<String,Object>();
             placeholders.put("seconds",String.valueOf(remain));
-            player.sendMessage(messages.getWithPrefix("compass.cooldown",placeholders));
+            player.sendMessage(HunterText.prefixed(messages,"compass.cooldown",placeholders));
             return;
         }
         GamePlayer target = nearest(player,hunter,players,config,false);
@@ -151,7 +152,7 @@ public final class CompassService {
             placeholders.put("player",target.getName());
             placeholders.put("distance",String.valueOf(Math.round(distance(player.getLocation(),targetLocation))));
             placeholders.put("direction",DirectionUtil.from(player.getLocation(),targetLocation));
-            player.sendMessage(messages.getWithPrefix("compass.target",placeholders));
+            player.sendMessage(HunterText.prefixed(messages,"compass.target",placeholders));
         }
         logger.debug("玩家 " + player.getName() + " 追踪 " + target.getName());
     }
@@ -171,7 +172,7 @@ public final class CompassService {
         Map<String,Object> placeholders = new HashMap<String,Object>();
         placeholders.put("world",location.getWorld() == null ? "未知" : location.getWorld().getName());
         placeholders.put("distance",String.valueOf(Math.round(distance(player.getLocation(),location))));
-        player.sendMessage(messages.getWithPrefix("compass.other-world",placeholders));
+        player.sendMessage(HunterText.prefixed(messages,"compass.other-world",placeholders));
     }
 
     private GamePlayer nearest(Player player,GamePlayer hunter,List<GamePlayer> players,HunterConfig config,boolean sameWorldOnlyDefault) {

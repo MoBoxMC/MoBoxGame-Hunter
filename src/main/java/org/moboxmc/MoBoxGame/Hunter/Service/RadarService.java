@@ -7,6 +7,7 @@ import org.moboxmc.MoBoxGame.Hunter.Config.HunterConfig;
 import org.moboxmc.MoBoxGame.Hunter.Game.PlayerRole;
 import org.moboxmc.MoBoxGame.Hunter.Game.PlayerStatus;
 import org.moboxmc.MoBoxGame.Hunter.Model.GamePlayer;
+import org.moboxmc.MoBoxGame.Hunter.Util.HunterText;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
 
 import java.util.HashMap;
@@ -74,7 +75,7 @@ public final class RadarService {
             Map<String,Object> placeholders = new HashMap<String,Object>();
             placeholders.put("count",String.valueOf(hunters));
             placeholders.put("distance",String.valueOf(Math.round(nearest)));
-            runnerPlayer.sendMessage(messages.getWithPrefix("radar.warning",placeholders));
+            runnerPlayer.sendMessage(HunterText.prefixed(messages,"radar.warning",placeholders));
             runnerPlayer.playSound(runnerPlayer.getLocation(),Sound.BLOCK_NOTE_BLOCK_BASS,1.0F,0.6F);
         }
     }

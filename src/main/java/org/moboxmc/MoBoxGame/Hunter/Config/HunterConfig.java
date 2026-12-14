@@ -28,13 +28,15 @@ public final class HunterConfig {
     private final int waitingSeconds;
     private final int fullWaitSeconds;
     private final int countdownSeconds;
-    private final int fullCountdownSeconds;
+    private final int countdownShortenPercent;
+    private final int countdownShortSeconds;
     private final int startProtectionSeconds;
     private final int endingSeconds;
     private final int resettingSeconds;
     private final boolean allowJoinCountdown;
     private final boolean hideVanillaJoinQuit;
 
+    private final int waitingTitleIntervalSeconds;
     private final int runnerParts;
     private final int hunterParts;
 
@@ -101,6 +103,15 @@ public final class HunterConfig {
 
     private final boolean allowRoleChangeRunning;
     private final boolean logStateTransitions;
+    private final boolean preferenceMenuEnabled;
+    private final String preferenceMenuItem;
+    private final int preferenceMenuSlot;
+    private final int preferenceMenuHunterSlot;
+    private final int preferenceMenuRunnerSlot;
+    private final String preferenceMenuHunterItem;
+    private final String preferenceMenuRunnerItem;
+    private final boolean sidebarEnabled;
+    private final int sidebarRefreshSeconds;
 
     public HunterConfig(Config config) {
         if (config == null) {
@@ -114,20 +125,22 @@ public final class HunterConfig {
         this.mapId = requireText(config.getString("room.map-id","map01"),"room.map-id");
         this.displayName = requireText(config.getString("room.display-name","猎人游戏"),"room.display-name");
 
-        this.minPlayers = config.getInt("game.min-players",4);
+        this.minPlayers = config.getInt("game.min-players",3);
         this.maxPlayers = config.getInt("game.max-players",16);
         this.waitingSeconds = config.getInt("game.waiting-seconds",60);
         this.fullWaitSeconds = config.getInt("game.full-wait-seconds",5);
-        this.countdownSeconds = config.getInt("game.countdown-seconds",10);
-        this.fullCountdownSeconds = config.getInt("game.full-countdown-seconds",5);
+        this.countdownSeconds = config.getInt("game.countdown-seconds",30);
+        this.countdownShortenPercent = config.getInt("game.countdown-shorten-percent",75);
+        this.countdownShortSeconds = config.getInt("game.countdown-short-seconds",15);
         this.startProtectionSeconds = config.getInt("game.start-protection-seconds",10);
         this.endingSeconds = config.getInt("game.ending-seconds",10);
         this.resettingSeconds = config.getInt("game.resetting-seconds",3);
         this.allowJoinCountdown = config.getBoolean("game.allow-join-countdown",true);
         this.hideVanillaJoinQuit = config.getBoolean("game.hide-vanilla-join-quit",true);
+        this.waitingTitleIntervalSeconds = config.getInt("game.waiting-title-interval-seconds",2);
 
-        this.runnerParts = config.getInt("roles.runner-parts",1);
-        this.hunterParts = config.getInt("roles.hunter-parts",3);
+        this.runnerParts = config.getInt("roles.runner-parts",3);
+        this.hunterParts = config.getInt("roles.hunter-parts",7);
 
         this.waitSpawn = LocationSpec.parse(requireText(config.getString("spawns.wait","world,0,100,0,0,0"),"spawns.wait"));
         this.spectatorSpawn = LocationSpec.parse(requireText(config.getString("spawns.spectator","world,0,100,0,0,0"),"spawns.spectator"));
@@ -192,6 +205,15 @@ public final class HunterConfig {
 
         this.allowRoleChangeRunning = config.getBoolean("debug-options.allow-role-change-running",true);
         this.logStateTransitions = config.getBoolean("debug-options.log-state-transitions",true);
+        this.preferenceMenuEnabled = config.getBoolean("waiting-menu.enabled",true);
+        this.preferenceMenuItem = config.getString("waiting-menu.item","NETHER_STAR");
+        this.preferenceMenuSlot = config.getInt("waiting-menu.slot",4);
+        this.preferenceMenuHunterSlot = config.getInt("waiting-menu.hunter-choice-slot",2);
+        this.preferenceMenuRunnerSlot = config.getInt("waiting-menu.runner-choice-slot",6);
+        this.preferenceMenuHunterItem = config.getString("waiting-menu.hunter-item","DIAMOND_SWORD");
+        this.preferenceMenuRunnerItem = config.getString("waiting-menu.runner-item","GRASS_BLOCK");
+        this.sidebarEnabled = config.getBoolean("sidebar.enabled",true);
+        this.sidebarRefreshSeconds = config.getInt("sidebar.refresh-seconds",1);
         validate();
     }
 
@@ -247,8 +269,26 @@ public final class HunterConfig {
             throw new IllegalArgumentException("game.min-players 必须在 2 到 max-players 之间");
         }
         if (waitingSeconds < 0 || fullWaitSeconds < 0 || countdownSeconds <= 0
-                || fullCountdownSeconds <= 0 || startProtectionSeconds < 0 || endingSeconds < 0) {
+                || startProtectionSeconds < 0 || endingSeconds < 0) {
             throw new IllegalArgumentException("阶段时间配置无效");
+        }
+        if (countdownShortenPercent <= 0 || countdownShortenPercent > 100
+                || countdownShortSeconds <= 0 || countdownShortSeconds > countdownSeconds) {
+            throw new IllegalArgumentException("倒计时缩短阈值或缩短秒数无效");
+        }
+        if (waitingTitleIntervalSeconds <= 0 || sidebarRefreshSeconds <= 0) {
+            throw new IllegalArgumentException("等待 Title 与侧边栏刷新间隔必须大于 0");
+        }
+        if (preferenceMenuSlot < 0 || preferenceMenuSlot > 8
+                || preferenceMenuHunterSlot < 0 || preferenceMenuHunterSlot > 8
+                || preferenceMenuRunnerSlot < 0 || preferenceMenuRunnerSlot > 8
+                || preferenceMenuHunterSlot == preferenceMenuRunnerSlot) {
+            throw new IllegalArgumentException("等待角色菜单槽位必须为 0-8，且两个选项槽位不能相同");
+        }
+        if (preferenceMenuItem == null || preferenceMenuItem.trim().isEmpty()
+                || preferenceMenuHunterItem == null || preferenceMenuHunterItem.trim().isEmpty()
+                || preferenceMenuRunnerItem == null || preferenceMenuRunnerItem.trim().isEmpty()) {
+            throw new IllegalArgumentException("等待角色菜单物品不能为空");
         }
         if (runnerParts <= 0 || hunterParts <= 0) {
             throw new IllegalArgumentException("roles.runner-parts 与 roles.hunter-parts 必须大于 0");
@@ -302,12 +342,14 @@ public final class HunterConfig {
     public int getWaitingSeconds() { return waitingSeconds; }
     public int getFullWaitSeconds() { return fullWaitSeconds; }
     public int getCountdownSeconds() { return countdownSeconds; }
-    public int getFullCountdownSeconds() { return fullCountdownSeconds; }
+    public int getCountdownShortenPercent() { return countdownShortenPercent; }
+    public int getCountdownShortSeconds() { return countdownShortSeconds; }
     public int getStartProtectionSeconds() { return startProtectionSeconds; }
     public int getEndingSeconds() { return endingSeconds; }
     public int getResettingSeconds() { return resettingSeconds; }
     public boolean isAllowJoinCountdown() { return allowJoinCountdown; }
     public boolean isHideVanillaJoinQuit() { return hideVanillaJoinQuit; }
+    public int getWaitingTitleIntervalSeconds() { return waitingTitleIntervalSeconds; }
     public int getRunnerParts() { return runnerParts; }
     public int getHunterParts() { return hunterParts; }
     public LocationSpec getWaitSpawn() { return waitSpawn; }
@@ -362,6 +404,15 @@ public final class HunterConfig {
     public int getMotdReservedSlots() { return motdReservedSlots; }
     public boolean isAllowRoleChangeRunning() { return allowRoleChangeRunning; }
     public boolean isLogStateTransitions() { return logStateTransitions; }
+    public boolean isPreferenceMenuEnabled() { return preferenceMenuEnabled; }
+    public String getPreferenceMenuItem() { return preferenceMenuItem; }
+    public int getPreferenceMenuSlot() { return preferenceMenuSlot; }
+    public int getPreferenceMenuHunterSlot() { return preferenceMenuHunterSlot; }
+    public int getPreferenceMenuRunnerSlot() { return preferenceMenuRunnerSlot; }
+    public String getPreferenceMenuHunterItem() { return preferenceMenuHunterItem; }
+    public String getPreferenceMenuRunnerItem() { return preferenceMenuRunnerItem; }
+    public boolean isSidebarEnabled() { return sidebarEnabled; }
+    public int getSidebarRefreshSeconds() { return sidebarRefreshSeconds; }
 
     public List<LocationSpec> getSpawns(PlayerRole role) {
         if (role == PlayerRole.HUNTER) {

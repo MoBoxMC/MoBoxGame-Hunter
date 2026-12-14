@@ -12,12 +12,17 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.moboxmc.MoBoxGame.Hunter.Config.HunterConfig;
 import org.moboxmc.MoBoxGame.Hunter.Integration.LevelScoreHook;
+import org.moboxmc.MoBoxGame.Hunter.Menu.PreferenceMenuService;
 import org.moboxmc.MoBoxGame.Hunter.Model.GamePlayer;
 import org.moboxmc.MoBoxGame.Hunter.Model.PlayerSnapshot;
 import org.moboxmc.MoBoxGame.Hunter.Service.CompassService;
@@ -26,8 +31,10 @@ import org.moboxmc.MoBoxGame.Hunter.Service.RadarService;
 import org.moboxmc.MoBoxGame.Hunter.Service.ReturnService;
 import org.moboxmc.MoBoxGame.Hunter.Service.ScoreEntry;
 import org.moboxmc.MoBoxGame.Hunter.Service.ScoreService;
+import org.moboxmc.MoBoxGame.Hunter.Service.SidebarService;
 import org.moboxmc.MoBoxGame.Hunter.Service.SpawnService;
 import org.moboxmc.MoBoxGame.Hunter.Service.WorldRuleService;
+import org.moboxmc.MoBoxGame.Hunter.Util.HunterText;
 import org.moboxmc.MoBoxGame.Hunter.Util.MatchIdGenerator;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
 import org.moboxmc.MoBoxGame.Lib.API.LibApi;
@@ -68,6 +75,8 @@ public final class GameManager {
     private final ReturnService returnService;
     private final PlayerStateService playerState;
     private final ScoreService scoreService;
+    private final PreferenceMenuService preferenceMenu;
+    private final SidebarService sidebar;
     private final LevelScoreHook levelHook;
     private final Random random;
 
@@ -88,11 +97,14 @@ public final class GameManager {
     private long endedAt;
     private String matchId;
     private WinResult result;
+    private long lastWaitingTitleAt;
+    private long lastSidebarRefreshAt;
+    private boolean waitingTitleDirty;
 
     public GameManager(LibApi lib,LibLogger logger,LibScheduler scheduler,MessageService messages,HunterConfig config,SpawnService spawns,
                        WorldRuleService worldRules,CompassService compass,RadarService radar,
                        ReturnService returnService,PlayerStateService playerState,ScoreService scoreService,
-                       LevelScoreHook levelHook) {
+                       PreferenceMenuService preferenceMenu,SidebarService sidebar,LevelScoreHook levelHook) {
         this.lib = lib;
         this.logger = logger;
         this.scheduler = scheduler;
@@ -105,6 +117,8 @@ public final class GameManager {
         this.returnService = returnService;
         this.playerState = playerState;
         this.scoreService = scoreService;
+        this.preferenceMenu = preferenceMenu;
+        this.sidebar = sidebar;
         this.levelHook = levelHook;
         this.random = new Random();
         this.players = new LinkedHashMap<UUID,GamePlayer>();
@@ -138,6 +152,7 @@ public final class GameManager {
             }
         }
         players.clear();
+        sidebar.clearAll();
         state = HunterState.OFFLINE;
     }
 
@@ -147,6 +162,23 @@ public final class GameManager {
             waitingRemaining = newConfig.getWaitingSeconds();
         }
         worldRules.applyWaiting(newConfig);
+        if (!newConfig.isSidebarEnabled()) {
+            sidebar.clearAll();
+        }
+        if (state == HunterState.WAITING || state == HunterState.COUNTDOWN) {
+            for (GamePlayer gamePlayer : players.values()) {
+                Player player = gamePlayer.getOnlinePlayer();
+                if (player != null && gamePlayer.isOnline() && !gamePlayer.isSpectatorOnly()) {
+                    preferenceMenu.remove(player);
+                    if (newConfig.isPreferenceMenuEnabled()) {
+                        preferenceMenu.give(player,newConfig,gamePlayer);
+                    }
+                }
+            }
+        }
+        waitingTitleDirty = true;
+        refreshWaitingTitles(System.currentTimeMillis(),true);
+        refreshSidebars(System.currentTimeMillis(),true);
         logger().info("猎人游戏配置快照已更新。");
     }
 
@@ -155,9 +187,9 @@ public final class GameManager {
         try {
             releaseExpiredProtection(now);
             if (state == HunterState.WAITING) {
-                tickWaiting();
+                tickWaiting(now);
             } else if (state == HunterState.COUNTDOWN) {
-                tickCountdown();
+                tickCountdown(now);
             } else if (state == HunterState.RUNNING) {
                 tickRunning(now);
             } else if (state == HunterState.ENDING) {
@@ -165,23 +197,30 @@ public final class GameManager {
             } else if (state == HunterState.RESETTING) {
                 tickResetting();
             }
+            refreshSidebars(now,false);
         } catch (Exception e) {
             logger().error("猎人游戏主循环异常",e);
         }
     }
 
-    private void tickWaiting() {
+    private void tickWaiting(long now) {
         int online = countOnlineWaitingPlayers();
         if (online < config.getMinPlayers()) {
             if (waitingRemaining != config.getWaitingSeconds()) {
                 waitingRemaining = config.getWaitingSeconds();
+                waitingTitleDirty = true;
                 broadcast("wait.not-enough");
+                refreshWaitingTitles(now,true);
+            } else {
+                tickWaitingTitle(now);
             }
             return;
         }
         if (online >= config.getMaxPlayers() && waitingRemaining > config.getFullWaitSeconds()) {
             waitingRemaining = config.getFullWaitSeconds();
+            waitingTitleDirty = true;
             broadcast("wait.full");
+            refreshWaitingTitles(now,true);
         }
         if (waitingRemaining > 0) {
             waitingRemaining--;
@@ -192,26 +231,34 @@ public final class GameManager {
                 placeholders.put("max",String.valueOf(config.getMaxPlayers()));
                 broadcast("wait.timer",placeholders);
             }
+            tickWaitingTitle(now);
             return;
         }
         beginCountdown();
     }
 
-    private void tickCountdown() {
+    private void tickCountdown(long now) {
         int online = countOnlineWaitingPlayers();
         if (online < config.getMinPlayers()) {
             state = HunterState.WAITING;
             waitingRemaining = config.getWaitingSeconds();
+            waitingTitleDirty = true;
             broadcast("countdown.cancelled");
+            refreshWaitingTitles(now,true);
+            refreshSidebars(now,true);
             logState("countdown cancelled, not enough players");
             return;
         }
+        boolean shortened = applyCountdownAcceleration(online);
         if (countdownRemaining > 0) {
             countdownRemaining--;
         }
         if (countdownRemaining <= 0) {
             startGame();
             return;
+        }
+        if (!shortened) {
+            sendCountdownTitles();
         }
         if (countdownRemaining <= 5 || countdownRemaining % 5 == 0) {
             Map<String,Object> placeholders = new HashMap<String,Object>();
@@ -220,6 +267,23 @@ public final class GameManager {
         }
     }
 
+    private boolean applyCountdownAcceleration(int online) {
+        int threshold = CountdownPolicy.thresholdPlayers(config.getMaxPlayers(),config.getCountdownShortenPercent());
+        if (!CountdownPolicy.shouldShorten(countdownRemaining,online,config.getMaxPlayers(),
+                config.getCountdownShortenPercent(),config.getCountdownShortSeconds())) {
+            return false;
+        }
+        countdownRemaining = config.getCountdownShortSeconds();
+        Map<String,Object> placeholders = new HashMap<String,Object>();
+        placeholders.put("online",String.valueOf(online));
+        placeholders.put("max",String.valueOf(config.getMaxPlayers()));
+        placeholders.put("threshold",String.valueOf(threshold));
+        placeholders.put("seconds",String.valueOf(countdownRemaining));
+        broadcast("countdown.shortened",placeholders);
+        sendCountdownTitles();
+        refreshSidebars(System.currentTimeMillis(),true);
+        return true;
+    }
     private void tickRunning(long now) {
         checkDisconnectTimeouts(now);
         if (state != HunterState.RUNNING) {
@@ -267,11 +331,14 @@ public final class GameManager {
             return;
         }
         state = HunterState.COUNTDOWN;
-        countdownRemaining = count >= config.getMaxPlayers()
-                ? config.getFullCountdownSeconds() : config.getCountdownSeconds();
+        countdownRemaining = config.getCountdownSeconds();
         Map<String,Object> placeholders = new HashMap<String,Object>();
         placeholders.put("seconds",String.valueOf(countdownRemaining));
         broadcast("countdown.start",placeholders);
+        if (!applyCountdownAcceleration(count)) {
+            sendCountdownTitles();
+        }
+        refreshSidebars(System.currentTimeMillis(),true);
         logState("countdown started with " + count + " players");
     }
     private void startGame() {
@@ -293,11 +360,18 @@ public final class GameManager {
         if (onlinePlayers.size() < config.getMinPlayers()) {
             state = HunterState.WAITING;
             waitingRemaining = config.getWaitingSeconds();
+            waitingTitleDirty = true;
             broadcast("countdown.cancelled");
+            refreshWaitingTitles(System.currentTimeMillis(),true);
+            refreshSidebars(System.currentTimeMillis(),true);
             return;
         }
-        RoleDistributor.Assignment assignment = RoleDistributor.distribute(
-                onlinePlayers.size(),config.getRunnerParts(),config.getHunterParts(),random);
+        List<RolePreference> preferences = new ArrayList<RolePreference>(onlinePlayers.size());
+        for (GamePlayer gamePlayer : onlinePlayers) {
+            preferences.add(gamePlayer.getPreferredRole());
+        }
+        RoleDistributor.Assignment assignment = RoleDistributor.distributeWithPreferences(
+                preferences,config.getRunnerParts(),config.getHunterParts(),random);
         for (int i = 0; i < onlinePlayers.size(); i++) {
             PlayerRole role = assignment.getRunnerIndexes().contains(Integer.valueOf(i)) ? PlayerRole.RUNNER : PlayerRole.HUNTER;
             GamePlayer gamePlayer = onlinePlayers.get(i);
@@ -310,6 +384,7 @@ public final class GameManager {
             gamePlayer.setProtectionUntil(0L);
             gamePlayer.setMatchId(matchId);
             gamePlayer.setVoluntaryLeave(false);
+            gamePlayer.setPreferredRole(RolePreference.NONE);
         }
         for (GamePlayer gamePlayer : players.values()) {
             if (gamePlayer.isSpectatorOnly() && gamePlayer.isOnline()) {
@@ -330,6 +405,7 @@ public final class GameManager {
             if (player == null) {
                 continue;
             }
+            preferenceMenu.remove(player);
             playerState.clearForGame(player,GameMode.SURVIVAL);
             Location spawn = spawns.roleSpawn(gamePlayer.getRole(),config);
             if (spawn != null) {
@@ -362,6 +438,13 @@ public final class GameManager {
         }
         worldRules.applyRunning(config);
         radar.reset();
+        if (assignment.hasUnsatisfiedPreferences()) {
+            Map<String,Object> fallback = new HashMap<String,Object>();
+            fallback.put("count",String.valueOf(assignment.getUnsatisfiedPreferences().size()));
+            broadcast("game.preferences-fallback",fallback);
+        }
+        sendStartRules(onlinePlayers);
+        refreshSidebars(System.currentTimeMillis(),true);
         broadcast("game.start");
         broadcast("game.roles-header");
         broadcastPlayerLists();
@@ -374,6 +457,27 @@ public final class GameManager {
         logState("game started: " + matchId);
     }
 
+    private void sendStartRules(List<GamePlayer> onlinePlayers) {
+        int runnerPercent = runnerPercent();
+        Map<String,Object> placeholders = new HashMap<String,Object>();
+        placeholders.put("online",String.valueOf(onlinePlayers.size()));
+        placeholders.put("max",String.valueOf(config.getMaxPlayers()));
+        placeholders.put("runner_percent",String.valueOf(runnerPercent));
+        placeholders.put("hunter_percent",String.valueOf(100 - runnerPercent));
+        for (GamePlayer gamePlayer : onlinePlayers) {
+            Player player = gamePlayer.getOnlinePlayer();
+            if (player == null || !player.isOnline()) {
+                continue;
+            }
+            player.sendMessage(HunterText.prefixed(messages,"game.rules-header",placeholders));
+            player.sendMessage(HunterText.prefixed(messages,"game.rules-overview",placeholders));
+            player.sendMessage(HunterText.prefixed(messages,"game.rules-win",placeholders));
+            player.sendMessage(HunterText.prefixed(messages,"game.rules-basic",placeholders));
+            player.sendMessage(HunterText.prefixed(messages,
+                    gamePlayer.getRole() == PlayerRole.HUNTER ? "game.rules-hunter-extra" : "game.rules-runner-extra",
+                    placeholders));
+        }
+    }
     private void releaseExpiredProtection(long now) {
         boolean wasOpening = false;
         if (protectionUntil > 0L && now >= protectionUntil) {
@@ -472,6 +576,8 @@ public final class GameManager {
         placeholders.put("reason",reason == null ? "active-leave" : reason);
         broadcast("reconnect.active-leave",placeholders);
         if (state == HunterState.WAITING || state == HunterState.COUNTDOWN) {
+            preferenceMenu.remove(gamePlayer.getOnlinePlayer());
+            sidebar.remove(gamePlayer.getOnlinePlayer());
             players.remove(playerId);
             Player online = gamePlayer.getOnlinePlayer();
             if (online != null) {
@@ -482,6 +588,9 @@ public final class GameManager {
                 waitingRemaining = config.getWaitingSeconds();
                 broadcast("countdown.cancelled");
             }
+            waitingTitleDirty = true;
+            refreshWaitingTitles(System.currentTimeMillis(),true);
+            refreshSidebars(System.currentTimeMillis(),true);
             return;
         }
         gamePlayer.setVoluntaryLeave(true);
@@ -585,6 +694,16 @@ public final class GameManager {
         placeholders.put("online",String.valueOf(countOnlineWaitingPlayers()));
         placeholders.put("max",String.valueOf(config.getMaxPlayers()));
         broadcast("wait.join",placeholders);
+        preferenceMenu.give(player,config,existing);
+        long now = System.currentTimeMillis();
+        if (state == HunterState.COUNTDOWN && applyCountdownAcceleration(countOnlineWaitingPlayers())) {
+            waitingTitleDirty = false;
+            refreshSidebars(now,true);
+        } else {
+            waitingTitleDirty = true;
+            refreshWaitingTitles(now,true);
+            refreshSidebars(now,true);
+        }
     }
 
     public void onPlayerQuit(Player player) {
@@ -596,6 +715,8 @@ public final class GameManager {
             return;
         }
         if (state == HunterState.WAITING || state == HunterState.COUNTDOWN) {
+            preferenceMenu.remove(player);
+            sidebar.remove(player);
             players.remove(player.getUniqueId());
             if (gamePlayer.getSnapshot() != null) {
                 playerState.restore(gamePlayer);
@@ -610,9 +731,13 @@ public final class GameManager {
                 waitingRemaining = config.getWaitingSeconds();
                 broadcast("countdown.cancelled");
             }
+            waitingTitleDirty = true;
+            refreshWaitingTitles(System.currentTimeMillis(),true);
+            refreshSidebars(System.currentTimeMillis(),true);
             return;
         }
         if (state == HunterState.RUNNING || state == HunterState.ENDING) {
+            sidebar.remove(player);
             if (gamePlayer.isVoluntaryLeave()) {
                 gamePlayer.setDisconnectedAt(0L);
                 gamePlayer.setGameSnapshot(null);
@@ -661,7 +786,7 @@ public final class GameManager {
             placeholders.put("old_match",gamePlayer.getMatchId() == null ? "-" : gamePlayer.getMatchId());
             placeholders.put("current_match",matchId == null ? "-" : matchId);
             placeholders.put("proxy_match",proxyMatchId == null ? "-" : proxyMatchId);
-            player.sendMessage(messages.getWithPrefix("reconnect.stale-match",placeholders));
+            player.sendMessage(HunterText.prefixed(messages,"reconnect.stale-match",placeholders));
             checkWinCondition();
             return;
         }
@@ -673,6 +798,7 @@ public final class GameManager {
             gamePlayer.getGameSnapshot().restore(player);
             gamePlayer.setGameSnapshot(null);
         } else {
+            preferenceMenu.remove(player);
             playerState.clearForGame(player,GameMode.SURVIVAL);
         }
         Location target = gamePlayer.getLastLocation();
@@ -688,7 +814,8 @@ public final class GameManager {
         applyProtection(gamePlayer,player,config.getReconnectProtectionSeconds(),"respawn.protection");
         Map<String,Object> placeholders = new HashMap<String,Object>();
         placeholders.put("match",matchId == null ? "-" : matchId);
-        player.sendMessage(messages.getWithPrefix("reconnect.restored",placeholders));
+        player.sendMessage(HunterText.prefixed(messages,"reconnect.restored",placeholders));
+        refreshSidebars(System.currentTimeMillis(),true);
     }
 
     private void teleportSpectator(Player player) {
@@ -716,6 +843,7 @@ public final class GameManager {
             player.teleport(spectator);
         }
         player.setInvulnerable(true);
+        refreshSidebars(System.currentTimeMillis(),true);
     }
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
@@ -746,6 +874,7 @@ public final class GameManager {
         } else {
             eliminatePlayer(victim);
         }
+        refreshSidebars(System.currentTimeMillis(),true);
         checkWinCondition();
     }
 
@@ -811,7 +940,7 @@ public final class GameManager {
         player.setInvulnerable(true);
         Map<String,Object> placeholders = new HashMap<String,Object>();
         placeholders.put("seconds",String.valueOf(seconds));
-        player.sendMessage(messages.getWithPrefix(messageKey,placeholders));
+        player.sendMessage(HunterText.prefixed(messages,messageKey,placeholders));
     }
 
     private void eliminatePlayer(GamePlayer gamePlayer) {
@@ -974,6 +1103,15 @@ public final class GameManager {
     }
 
     public void onInteract(PlayerInteractEvent event) {
+        if (preferenceMenu.isMenuToken(event.getItem())) {
+            event.setCancelled(true);
+            GamePlayer gamePlayer = players.get(event.getPlayer().getUniqueId());
+            if (gamePlayer != null && (state == HunterState.WAITING || state == HunterState.COUNTDOWN)
+                    && event.getAction().name().contains("RIGHT_CLICK")) {
+                preferenceMenu.open(event.getPlayer(),config,gamePlayer);
+            }
+            return;
+        }
         GamePlayer gamePlayer = players.get(event.getPlayer().getUniqueId());
         if (gamePlayer != null && gamePlayer.isParticipant() && state == HunterState.RUNNING
                 && (openingProtectionActive || System.currentTimeMillis() < gamePlayer.getProtectionUntil())) {
@@ -982,6 +1120,52 @@ public final class GameManager {
         if (event.getItem() != null && compass.isTrackingCompass(event.getItem())) {
             handleCompassUse(event);
         }
+    }
+
+    public void onInventoryClick(InventoryClickEvent event) {
+        RolePreference preference = preferenceMenu.handleClick(event);
+        if (preference == null || !(event.getWhoClicked() instanceof Player)) {
+            return;
+        }
+        Player player = (Player) event.getWhoClicked();
+        if (setPreferredRole(player,preference)) {
+            GamePlayer gamePlayer = players.get(player.getUniqueId());
+            preferenceMenu.playSelected(player);
+            if (gamePlayer != null) {
+                preferenceMenu.open(player,config,gamePlayer);
+            }
+        }
+    }
+
+    public void onInventoryDrag(InventoryDragEvent event) {
+        preferenceMenu.handleDrag(event);
+    }
+
+    public void onDrop(PlayerDropItemEvent event) {
+        preferenceMenu.handleDrop(event);
+    }
+
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        if (preferenceMenu.isMenuToken(event.getMainHandItem()) || preferenceMenu.isMenuToken(event.getOffHandItem())) {
+            event.setCancelled(true);
+        }
+    }
+
+    public boolean setPreferredRole(Player player,RolePreference preference) {
+        if (player == null || preference == null || (state != HunterState.WAITING && state != HunterState.COUNTDOWN)) {
+            return false;
+        }
+        GamePlayer gamePlayer = players.get(player.getUniqueId());
+        if (gamePlayer == null || gamePlayer.isSpectatorOnly()) {
+            return false;
+        }
+        gamePlayer.setPreferredRole(preference);
+        preferenceMenu.refreshToken(player,config,gamePlayer);
+        Map<String,Object> placeholders = new HashMap<String,Object>();
+        placeholders.put("role",messages.get(preference == RolePreference.HUNTER ? "waiting-menu.current-hunter"
+                : preference == RolePreference.RUNNER ? "waiting-menu.current-runner" : "waiting-menu.current-none"));
+        player.sendMessage(HunterText.prefixed(messages,"waiting-menu.selected-message",placeholders));
+        return true;
     }
 
     private void handleCompassUse(PlayerInteractEvent event) {
@@ -1062,6 +1246,7 @@ public final class GameManager {
             gamePlayer.setRole(role);
             gamePlayer.setSpectatorOnly(false);
             gamePlayer.setStatus(PlayerStatus.ALIVE);
+            preferenceMenu.remove(player);
             playerState.clearForGame(player,GameMode.SURVIVAL);
             Location spawn = spawns.roleSpawn(role,config);
             if (spawn != null) {
@@ -1142,6 +1327,7 @@ public final class GameManager {
         }
         state = HunterState.ENDING;
         result = winResult;
+        refreshSidebars(System.currentTimeMillis(),true);
         endedAt = System.currentTimeMillis();
         endingRemaining = config.getEndingSeconds();
         openingProtectionActive = false;
@@ -1196,7 +1382,7 @@ public final class GameManager {
                 Map<String,Object> award = new HashMap<String,Object>();
                 award.put("points",String.valueOf(entry.getFinalScore()));
                 award.put("x",String.format(java.util.Locale.ROOT,"%.2f",entry.getMultiplier()));
-                player.sendMessage(messages.getWithPrefix(entry.getMultiplier() > 1.0D ? "score.awarded-vip" : "score.awarded",award));
+                player.sendMessage(HunterText.prefixed(messages,entry.getMultiplier() > 1.0D ? "score.awarded-vip" : "score.awarded",award));
             }
         }
         if (!levelHook.isAvailable()) {
@@ -1227,6 +1413,7 @@ public final class GameManager {
         }
         state = HunterState.RESETTING;
         resettingRemaining = config.getResettingSeconds();
+        refreshSidebars(System.currentTimeMillis(),true);
         List<GamePlayer> snapshot = snapshotPlayers();
         for (GamePlayer gamePlayer : snapshot) {
             if (gamePlayer.getOnlinePlayer() != null) {
@@ -1269,7 +1456,11 @@ public final class GameManager {
                 player.teleport(wait);
             }
             player.setInvulnerable(true);
+            preferenceMenu.give(player,config,gamePlayer);
         }
+        waitingTitleDirty = true;
+        refreshWaitingTitles(System.currentTimeMillis(),true);
+        refreshSidebars(System.currentTimeMillis(),true);
         logState("room reset to waiting");
     }
 
@@ -1337,13 +1528,104 @@ public final class GameManager {
     }
 
     private void broadcast(String key,Map<String,Object> placeholders) {
-        String text = messages.getWithPrefix(key,placeholders);
+        String text = HunterText.prefixed(messages,key,placeholders);
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.sendMessage(text);
         }
         logger().info(messages.get(key,placeholders));
     }
 
+    private void tickWaitingTitle(long now) {
+        if (state != HunterState.WAITING) {
+            return;
+        }
+        if (!waitingTitleDirty && now - lastWaitingTitleAt < config.getWaitingTitleIntervalSeconds() * 1000L) {
+            return;
+        }
+        refreshWaitingTitles(now,false);
+    }
+
+    private void refreshWaitingTitles(long now,boolean force) {
+        if (state != HunterState.WAITING && state != HunterState.COUNTDOWN) {
+            return;
+        }
+        if (state == HunterState.WAITING) {
+            sendWaitingTitles();
+        } else {
+            sendCountdownTitles();
+        }
+        lastWaitingTitleAt = now;
+        waitingTitleDirty = false;
+    }
+
+    private void sendWaitingTitles() {
+        int online = countOnlineWaitingPlayers();
+        Map<String,Object> placeholders = titlePlaceholders(online);
+        String title = messages.get("wait.title");
+        String subtitle = messages.get("wait.subtitle",placeholders);
+        for (GamePlayer gamePlayer : players.values()) {
+            Player player = gamePlayer.getOnlinePlayer();
+            if (player != null && gamePlayer.isOnline() && !gamePlayer.isSpectatorOnly()) {
+                player.sendTitle(title,subtitle,0,40,10);
+            }
+        }
+    }
+
+    private void sendCountdownTitles() {
+        int online = countOnlineWaitingPlayers();
+        Map<String,Object> placeholders = titlePlaceholders(online);
+        placeholders.put("seconds",String.valueOf(Math.max(0,countdownRemaining)));
+        String title = messages.get("countdown.title");
+        String subtitle = messages.get("countdown.subtitle",placeholders);
+        for (GamePlayer gamePlayer : players.values()) {
+            Player player = gamePlayer.getOnlinePlayer();
+            if (player != null && gamePlayer.isOnline() && !gamePlayer.isSpectatorOnly()) {
+                player.sendTitle(title,subtitle,0,30,10);
+            }
+        }
+    }
+
+    private Map<String,Object> titlePlaceholders(int online) {
+        Map<String,Object> placeholders = new HashMap<String,Object>();
+        placeholders.put("online",String.valueOf(online));
+        placeholders.put("max",String.valueOf(config.getMaxPlayers()));
+        placeholders.put("min",String.valueOf(config.getMinPlayers()));
+        placeholders.put("percent",String.valueOf(runnerPercent()));
+        placeholders.put("hunter_percent",String.valueOf(100 - runnerPercent()));
+        return placeholders;
+    }
+
+    private int runnerPercent() {
+        int total = config.getRunnerParts() + config.getHunterParts();
+        if (total <= 0) {
+            return 0;
+        }
+        return (int) Math.round(config.getRunnerParts() * 100.0D / total);
+    }
+
+    private void refreshSidebars(long now,boolean force) {
+        if (!config.isSidebarEnabled()) {
+            return;
+        }
+        if (!force && now - lastSidebarRefreshAt < config.getSidebarRefreshSeconds() * 1000L) {
+            return;
+        }
+        lastSidebarRefreshAt = now;
+        int online = countOnlineWaitingPlayers();
+        int hunters = state == HunterState.RUNNING || state == HunterState.ENDING
+                ? countLiving(PlayerRole.HUNTER) : 0;
+        int runners = state == HunterState.RUNNING || state == HunterState.ENDING
+                ? countLiving(PlayerRole.RUNNER) : 0;
+        int aliveRunners = state == HunterState.RUNNING || state == HunterState.ENDING
+                ? countLiving(PlayerRole.RUNNER) : 0;
+        int timer = getTimerSeconds();
+        for (GamePlayer gamePlayer : players.values()) {
+            Player player = gamePlayer.getOnlinePlayer();
+            if (player != null && player.isOnline()) {
+                sidebar.update(player,state,online,config.getMaxPlayers(),hunters,runners,timer,aliveRunners,matchId);
+            }
+        }
+    }
     private void titleAll(String title,String subtitle) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.sendTitle(title,subtitle,10,40,10);
