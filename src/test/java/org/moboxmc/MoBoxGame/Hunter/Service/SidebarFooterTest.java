@@ -21,7 +21,7 @@ public class SidebarFooterTest {
         };
         for (HunterState state : states) {
             List<String> lines = service.buildLines(state,3,16,1,2,12,2,"ABCD1234");
-            assertEquals("&e=+[&6 mc.moboxmc.cn &e]+=",lines.get(lines.size() - 1));
+            assertEquals("&e=+[&e mc.moboxmc.cn &e]+=",lines.get(lines.size() - 1));
             for (String line : lines) {
                 assertFalse(line.contains("\u00A7m"));
                 assertFalse(line.contains("&m"));
@@ -33,7 +33,7 @@ public class SidebarFooterTest {
         @Override public String prefix() { return ""; }
         @Override public boolean contains(String key) { return true; }
         @Override public String raw(String key) { return key; }
-        @Override public String get(String key,Object... args) { return "sidebar.footer".equals(key) ? "&e=+[&6 mc.moboxmc.cn &e]+=" : key; }
+        @Override public String get(String key,Object... args) { return "sidebar.footer".equals(key) ? "&e=+[&e mc.moboxmc.cn &e]+=" : key; }
         @Override public String get(String key,Map<String,?> placeholders) { return key; }
         @Override public String getWithPrefix(String key,Object... args) { return key; }
         @Override public List<String> getList(String key) { return Collections.emptyList(); }

@@ -121,7 +121,7 @@ sidebar:
   line-countdown: "&7倒计时 &8» &e{seconds}s"
   line-alive: "&7存活逃亡者 &8» &f{alive}"
   line-match: "&8Match &7{match}"
-  footer: "&e=+[&6 mc.moboxmc.cn &e]+="
+  footer: "&e=+[&e mc.moboxmc.cn &e]+="
 world:
   denied: "&c你当前角色不能进入这个维度或世界。"
 

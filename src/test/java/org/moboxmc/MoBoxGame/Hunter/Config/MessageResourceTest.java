@@ -27,7 +27,7 @@ public class MessageResourceTest {
         assertNotNull(root);
         assertEquals("&b[MoBoxGame] &r",root.get("prefix"));
         String footer = String.valueOf(valueAt(root,"sidebar.footer"));
-        assertEquals("&e=+[&6 mc.moboxmc.cn &e]+=",footer);
+        assertEquals("&e=+[&e mc.moboxmc.cn &e]+=",footer);
         assertFalse(footer.contains("&m"));
         assertFalse(footer.contains("\u00A7m"));
         Set<String> keys = new HashSet<String>();

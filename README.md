@@ -196,7 +196,7 @@ tab:
     waiting: "&e等待中"
 
 sidebar:
-  footer: "&e=+[&6 mc.moboxmc.cn &e]+="
+  footer: "&e=+[&e mc.moboxmc.cn &e]+="
 ```
 
 `sidebar.footer` 始终作为 Hunter 侧边栏最后一行，默认不包含删除线样式。
