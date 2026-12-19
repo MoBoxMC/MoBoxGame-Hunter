@@ -1,5 +1,5 @@
 name: MoBoxGame-Hunter
-version: 0.1.4-SNAPSHOT
+version: 0.2.0
 main: org.moboxmc.MoBoxGame.Hunter.MoBoxGameHunter
 api-version: 1.16
 authors: [MoBoxMC]
@@ -7,7 +7,7 @@ description: MoBoxGame 猎人游戏插件，单服务器单房间。
 website: https://github.com/MoBoxMC/MoBoxGame-Hunter
 load: POSTWORLD
 depend: [MoBoxGame-Lib]
-softdepend: [MoBoxGame-Tab, MoBoxGame-Level, MoBoxGame-VIP]
+softdepend: [MoBoxGame-Menu, MoBoxGame-Tab, MoBoxGame-Level, MoBoxGame-VIP]
 commands:
   hunter:
     description: 猎人游戏主命令

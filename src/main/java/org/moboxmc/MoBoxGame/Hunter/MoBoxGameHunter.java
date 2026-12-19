@@ -17,7 +17,9 @@ import org.moboxmc.MoBoxGame.Hunter.Integration.TabIntegration;
 import org.moboxmc.MoBoxGame.Hunter.Listener.CombatListener;
 import org.moboxmc.MoBoxGame.Hunter.Listener.MotdListener;
 import org.moboxmc.MoBoxGame.Hunter.Listener.PlayerListener;
-import org.moboxmc.MoBoxGame.Hunter.Menu.PreferenceMenuService;
+import org.moboxmc.MoBoxGame.Hunter.Menu.HunterMenuGateway;
+import org.moboxmc.MoBoxGame.Hunter.Menu.HunterMenuIntegration;
+import org.moboxmc.MoBoxGame.Hunter.Menu.NoopHunterMenuGateway;
 import org.moboxmc.MoBoxGame.Hunter.Message.HunterMessageService;
 import org.moboxmc.MoBoxGame.Hunter.Network.GameMessageHandler;
 import org.moboxmc.MoBoxGame.Hunter.Service.CompassService;
@@ -55,6 +57,7 @@ public final class MoBoxGameHunter extends JavaPlugin {
     private LibLogger logger;
     private LibScheduler scheduler;
     private GameManager gameManager;
+    private HunterMenuGateway menuGateway;
     private MotdService motdService;
     private TabIntegration tabIntegration;
     private final List<MessageHandler> registeredHandlers = new ArrayList<MessageHandler>();
@@ -84,11 +87,13 @@ public final class MoBoxGameHunter extends JavaPlugin {
             PlayerStateService playerStateService = new PlayerStateService();
             ScoreService scoreService = new ScoreService(levelHook,vipHook,logger);
             motdService = new MotdService(lib.getMotdCodec(),messages);
-            PreferenceMenuService preferenceMenuService = new PreferenceMenuService(this,messages);
+            HunterMenuGateway fallbackMenuGateway = new NoopHunterMenuGateway(messages,logger);
             SidebarService sidebarService = new SidebarService(messages);
             gameManager = new GameManager(lib,logger,scheduler,messages,hunterConfig,spawnService,worldRuleService,
                     compassService,radarService,returnService,playerStateService,scoreService,
-                    preferenceMenuService,sidebarService,levelHook);
+                    fallbackMenuGateway,sidebarService,levelHook);
+            menuGateway = createMenuGateway();
+            gameManager.setMenuGateway(menuGateway);
             if (Bukkit.getPluginManager().isPluginEnabled("MoBoxGame-Tab")) {
                 try {
                     tabIntegration = new TabIntegration(this,gameManager,messages);
@@ -119,6 +124,28 @@ public final class MoBoxGameHunter extends JavaPlugin {
         } catch (Throwable throwable) {
             getLogger().log(Level.SEVERE,"MoBoxGame-Hunter 启用失败",throwable);
             Bukkit.getPluginManager().disablePlugin(this);
+        }
+    }
+
+    /**
+     * Menu 是可选共享插件；缺失或 API 不兼容时只禁用 GUI，不阻断游戏主流程。
+     */
+    private HunterMenuGateway createMenuGateway() {
+        if (!hunterConfig.isMenusEnabled()) {
+            logger.info("Hunter 菜单已在 config.yml 中禁用。");
+            return new NoopHunterMenuGateway(messages,logger);
+        }
+        if (!Bukkit.getPluginManager().isPluginEnabled("MoBoxGame-Menu")) {
+            logger.warn("未检测到 MoBoxGame-Menu，Hunter GUI 和等待菜单物品已禁用；游戏主流程继续运行。");
+            return new NoopHunterMenuGateway(messages,logger);
+        }
+        try {
+            HunterMenuIntegration integration = new HunterMenuIntegration(this,gameManager,messages,logger);
+            integration.initialize();
+            return integration;
+        } catch (Exception | LinkageError throwable) {
+            logger.error("接入 MoBoxGame-Menu 失败，Hunter GUI 已安全禁用。",throwable);
+            return new NoopHunterMenuGateway(messages,logger);
         }
     }
 
@@ -195,6 +222,24 @@ public final class MoBoxGameHunter extends JavaPlugin {
         hunterConfig = reloaded;
         logger.setDebug(reloaded.isDebug());
         gameManager.reloadConfig(reloaded);
+        menuGateway.reload();
+        if (!menuGateway.isAvailable() && hunterConfig.isMenusEnabled()) {
+            HunterMenuGateway replacement = createMenuGateway();
+            if (replacement.isAvailable()) {
+                menuGateway.shutdown();
+                menuGateway = replacement;
+                gameManager.setMenuGateway(replacement);
+                logger.info("Hunter 菜单已在重载时恢复。");
+            } else {
+                replacement.shutdown();
+                HunterMenuGateway fallback = new NoopHunterMenuGateway(messages,logger);
+                gameManager.clearWaitingMenuItems();
+                menuGateway.shutdown();
+                menuGateway = fallback;
+                gameManager.setMenuGateway(fallback);
+                logger.warn("Hunter 菜单重载后仍不可用，等待菜单入口已清理。");
+            }
+        }
     }
 
     @Override
@@ -202,6 +247,9 @@ public final class MoBoxGameHunter extends JavaPlugin {
         if (tabIntegration != null) {
             tabIntegration.unregister();
             tabIntegration = null;
+        }
+        if (menuGateway != null) {
+            menuGateway.shutdown();
         }
         if (gameManager != null) {
             gameManager.shutdown();
@@ -233,6 +281,10 @@ public final class MoBoxGameHunter extends JavaPlugin {
 
     public GameManager getGameManager() {
         return gameManager;
+    }
+
+    public HunterMenuGateway getMenuGateway() {
+        return menuGateway;
     }
 
     public MotdService getMotdService() {

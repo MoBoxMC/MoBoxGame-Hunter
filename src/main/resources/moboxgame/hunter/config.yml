@@ -80,6 +80,12 @@ spawns:
   # true 时忽略配置的 Y，改用该列最高方块上方一格。
   snap-to-ground: false
 
+# 通用箱子菜单。
+menus:
+  # 是否启用 MoBoxGame-Menu 提供的全部 Hunter 箱子菜单。
+  # 关闭后不会发放等待菜单物品；/hunter menu 等入口会给出禁用提示。
+  enabled: true
+
 # 等待阶段角色偏好菜单。
 waiting-menu:
   enabled: true
@@ -92,6 +98,8 @@ waiting-menu:
   runner-item: "GRASS_BLOCK"
   hunter-choice-slot: 2
   runner-choice-slot: 6
+  # 保持未选择（NONE）选项槽位；该选项不占用 VIP 优先名额。
+  none-choice-slot: 0
 
 # 玩家个人侧边栏。Hunter 使用独立 Scoreboard，不与通用 Sidebar 复用。
 sidebar:

@@ -6,7 +6,7 @@
 
     <groupId>org.moboxmc</groupId>
     <artifactId>MoBoxGame-Hunter</artifactId>
-    <version>0.1.4-SNAPSHOT</version>
+    <version>0.2.0</version>
     <packaging>jar</packaging>
 
     <name>MoBoxGame-Hunter</name>
@@ -22,6 +22,7 @@
         <moboxgame.level.version>0.1.0-SNAPSHOT</moboxgame.level.version>
         <moboxgame.vip.version>0.1.0</moboxgame.vip.version>
         <moboxgame.tab.version>0.1.0</moboxgame.tab.version>
+        <moboxgame.menu.version>0.1.0</moboxgame.menu.version>
         <spigot.api.version>1.16.1-R0.1-SNAPSHOT</spigot.api.version>
         <junit.version>4.13.2</junit.version>
     </properties>
@@ -68,6 +69,14 @@
             <groupId>org.moboxmc</groupId>
             <artifactId>MoBoxGame-Tab</artifactId>
             <version>${moboxgame.tab.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Menu 由独立 MoBoxGame-Menu 插件提供，所有箱子菜单通过其公开 API。 -->
+        <dependency>
+            <groupId>org.moboxmc</groupId>
+            <artifactId>MoBoxGame-Menu</artifactId>
+            <version>${moboxgame.menu.version}</version>
             <scope>provided</scope>
         </dependency>
         <!-- 目标服务端固定为 Spigot 1.16.1。 -->

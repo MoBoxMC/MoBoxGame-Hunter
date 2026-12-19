@@ -105,10 +105,12 @@ public final class HunterConfig {
     private final boolean allowRoleChangeRunning;
     private final boolean logStateTransitions;
     private final boolean preferenceMenuEnabled;
+    private final boolean menusEnabled;
     private final String preferenceMenuItem;
     private final int preferenceMenuSlot;
     private final int preferenceMenuHunterSlot;
     private final int preferenceMenuRunnerSlot;
+    private final int preferenceMenuNoneSlot;
     private final String preferenceMenuHunterItem;
     private final String preferenceMenuRunnerItem;
     private final boolean sidebarEnabled;
@@ -208,11 +210,13 @@ public final class HunterConfig {
 
         this.allowRoleChangeRunning = config.getBoolean("debug-options.allow-role-change-running",true);
         this.logStateTransitions = config.getBoolean("debug-options.log-state-transitions",true);
+        this.menusEnabled = config.getBoolean("menus.enabled",true);
         this.preferenceMenuEnabled = config.getBoolean("waiting-menu.enabled",true);
         this.preferenceMenuItem = config.getString("waiting-menu.item","NETHER_STAR");
         this.preferenceMenuSlot = config.getInt("waiting-menu.slot",4);
         this.preferenceMenuHunterSlot = config.getInt("waiting-menu.hunter-choice-slot",2);
         this.preferenceMenuRunnerSlot = config.getInt("waiting-menu.runner-choice-slot",6);
+        this.preferenceMenuNoneSlot = config.getInt("waiting-menu.none-choice-slot",0);
         this.preferenceMenuHunterItem = config.getString("waiting-menu.hunter-item","DIAMOND_SWORD");
         this.preferenceMenuRunnerItem = config.getString("waiting-menu.runner-item","GRASS_BLOCK");
         this.sidebarEnabled = config.getBoolean("sidebar.enabled",true);
@@ -285,8 +289,11 @@ public final class HunterConfig {
         if (preferenceMenuSlot < 0 || preferenceMenuSlot > 8
                 || preferenceMenuHunterSlot < 0 || preferenceMenuHunterSlot > 8
                 || preferenceMenuRunnerSlot < 0 || preferenceMenuRunnerSlot > 8
-                || preferenceMenuHunterSlot == preferenceMenuRunnerSlot) {
-            throw new IllegalArgumentException("等待角色菜单槽位必须为 0-8，且两个选项槽位不能相同");
+                || preferenceMenuNoneSlot < 0 || preferenceMenuNoneSlot > 8
+                || preferenceMenuHunterSlot == preferenceMenuRunnerSlot
+                || preferenceMenuHunterSlot == preferenceMenuNoneSlot
+                || preferenceMenuRunnerSlot == preferenceMenuNoneSlot) {
+            throw new IllegalArgumentException("等待角色菜单槽位必须为 0-8，且三个选项槽位不能相同");
         }
         if (preferenceMenuItem == null || preferenceMenuItem.trim().isEmpty()
                 || preferenceMenuHunterItem == null || preferenceMenuHunterItem.trim().isEmpty()
@@ -408,11 +415,13 @@ public final class HunterConfig {
     public int getMotdReservedSlots() { return motdReservedSlots; }
     public boolean isAllowRoleChangeRunning() { return allowRoleChangeRunning; }
     public boolean isLogStateTransitions() { return logStateTransitions; }
+    public boolean isMenusEnabled() { return menusEnabled; }
     public boolean isPreferenceMenuEnabled() { return preferenceMenuEnabled; }
     public String getPreferenceMenuItem() { return preferenceMenuItem; }
     public int getPreferenceMenuSlot() { return preferenceMenuSlot; }
     public int getPreferenceMenuHunterSlot() { return preferenceMenuHunterSlot; }
     public int getPreferenceMenuRunnerSlot() { return preferenceMenuRunnerSlot; }
+    public int getPreferenceMenuNoneSlot() { return preferenceMenuNoneSlot; }
     public String getPreferenceMenuHunterItem() { return preferenceMenuHunterItem; }
     public String getPreferenceMenuRunnerItem() { return preferenceMenuRunnerItem; }
     public boolean isSidebarEnabled() { return sidebarEnabled; }

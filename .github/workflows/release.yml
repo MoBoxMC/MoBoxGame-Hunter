@@ -35,6 +35,11 @@ jobs:
         with:
           repository: MoBoxMC/MoBoxGame-Tab
           path: .deps/MoBoxGame-Tab
+      - name: Checkout MoBoxGame-Menu
+        uses: actions/checkout@v4
+        with:
+          repository: MoBoxMC/MoBoxGame-Menu
+          path: .deps/MoBoxGame-Menu
       - name: Set up JDK 8
         uses: actions/setup-java@v4
         with:
@@ -57,17 +62,22 @@ jobs:
         run: |
           chmod +x .deps/MoBoxGame-Tab/mvnw
           .deps/MoBoxGame-Tab/mvnw -B -f .deps/MoBoxGame-Tab/pom.xml install -DskipTests
+      - name: Install MoBoxGame-Menu
+        run: |
+          chmod +x .deps/MoBoxGame-Menu/mvnw
+          .deps/MoBoxGame-Menu/mvnw -B -f .deps/MoBoxGame-Menu/pom.xml install -DskipTests
       - name: Build and test
         run: |
           chmod +x mvnw
           ./mvnw -B clean verify
       - name: Verify shared Lib packaging
         run: |
-          if jar tf target/MoBoxGame-Hunter.jar | grep -Eq '^org/moboxmc/MoBoxGame/(Lib|Tab)/'; then
-            echo "MoBoxGame-Hunter must not bundle MoBoxGame-Lib or MoBoxGame-Tab classes"
+          if jar tf target/MoBoxGame-Hunter.jar | grep -Eq '^org/moboxmc/MoBoxGame/(Lib|Tab|Menu|Level|VIP)/'; then
+            echo "MoBoxGame-Hunter must not bundle shared plugin classes"
             exit 1
           fi
           unzip -p target/MoBoxGame-Hunter.jar plugin.yml | grep -q 'depend: \[MoBoxGame-Lib\]'
+          unzip -p target/MoBoxGame-Hunter.jar plugin.yml | grep -q 'softdepend: \[MoBoxGame-Menu,'
       - name: Create checksums
         run: |
           sha256sum target/MoBoxGame-Hunter.jar > SHA256SUMS.txt

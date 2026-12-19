@@ -59,9 +59,24 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             sendList(sender);
             return true;
         }
+        if ("menu".equals(sub)) {
+            return openMenu(sender,MenuTarget.MAIN);
+        }
+        if ("preferences".equals(sub)) {
+            return openMenu(sender,MenuTarget.PREFERENCES);
+        }
+        if ("team".equals(sub)) {
+            return openMenu(sender,MenuTarget.TEAM);
+        }
+        if ("spectator".equals(sub)) {
+            return openMenu(sender,MenuTarget.SPECTATOR);
+        }
         if (!sender.hasPermission(ADMIN_PERMISSION)) {
             sender.sendMessage(messages.getWithPrefix("general.no-permission"));
             return true;
+        }
+        if ("admin".equals(sub)) {
+            return openMenu(sender,MenuTarget.ADMIN);
         }
         if ("start".equals(sub)) {
             plugin.getGameManager().forceStart();
@@ -129,8 +144,10 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(messages.getWithPrefix("command.help-header"));
         sender.sendMessage(messages.getWithPrefix("command.help-player"));
         sender.sendMessage(messages.getWithPrefix("command.help-list"));
+        sender.sendMessage(messages.getWithPrefix("command.help-menu"));
         if (sender.hasPermission(ADMIN_PERMISSION)) {
             sender.sendMessage(messages.getWithPrefix("command.help-admin"));
+            sender.sendMessage(messages.getWithPrefix("command.help-admin-menu"));
         }
     }
 
@@ -216,6 +233,34 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(messages.getWithPrefix("general.unknown-command"));
     }
 
+    private boolean openMenu(CommandSender sender,MenuTarget target) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage(plugin.getMessages().getWithPrefix("general.player-only"));
+            return true;
+        }
+        Player player = (Player) sender;
+        if (target == MenuTarget.PREFERENCES) {
+            plugin.getMenuGateway().openPreferences(player);
+        } else if (target == MenuTarget.TEAM) {
+            plugin.getMenuGateway().openTeam(player);
+        } else if (target == MenuTarget.SPECTATOR) {
+            plugin.getMenuGateway().openSpectator(player);
+        } else if (target == MenuTarget.ADMIN) {
+            plugin.getMenuGateway().openAdmin(player);
+        } else {
+            plugin.getMenuGateway().openMain(player);
+        }
+        return true;
+    }
+
+    private enum MenuTarget {
+        MAIN,
+        PREFERENCES,
+        TEAM,
+        SPECTATOR,
+        ADMIN
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender,Command command,String alias,String[] args) {
         List<String> result = new ArrayList<String>();
@@ -223,8 +268,9 @@ public final class HunterCommand implements CommandExecutor, TabCompleter {
             result.add("help");
             result.add("status");
             result.add("list");
+            result.addAll(Arrays.asList("menu","preferences","team","spectator"));
             if (sender.hasPermission(ADMIN_PERMISSION)) {
-                result.addAll(Arrays.asList("start","stop","skip","role","reload","debug"));
+                result.addAll(Arrays.asList("start","stop","skip","role","reload","debug","admin"));
             }
         } else if ("role".equalsIgnoreCase(args[0]) && sender.hasPermission(ADMIN_PERMISSION)) {
             if (args.length == 2) {

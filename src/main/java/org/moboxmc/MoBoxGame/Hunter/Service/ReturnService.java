@@ -47,22 +47,23 @@ public final class ReturnService {
         }
     }
 
-    public void returnPlayer(Player player,HunterConfig config,String reason) {
+    public boolean returnPlayer(Player player,HunterConfig config,String reason) {
         if (player == null || !player.isOnline()) {
-            return;
+            return false;
         }
         player.sendMessage(messages.getWithPrefix("end.returned"));
         if (!config.isReturnEnabled()) {
-            return;
+            return false;
         }
         if (config.isReturnLibMessage()) {
-            sendLibMessage(player,reason);
+            return sendLibMessage(player,reason);
         } else if (config.isReturnBungeeConnect()) {
-            sendBungeeConnect(player,config.getLobbyServer());
+            return sendBungeeConnect(player,config.getLobbyServer());
         }
+        return false;
     }
 
-    private void sendLibMessage(Player player,String reason) {
+    private boolean sendLibMessage(Player player,String reason) {
         try {
             ReturnToLobbyPayload payload = new ReturnToLobbyPayload();
             payload.setPlayerUuid(player.getUniqueId());
@@ -72,13 +73,16 @@ public final class ReturnService {
             message.setPayload(encoded);
             if (!lib.getMessageBus().sendToProxy(player.getUniqueId(),message)) {
                 logger.warn("返回大厅 Lib 消息发送失败：" + player.getName());
+                return false;
             }
+            return true;
         } catch (Exception e) {
             logger.warn("返回大厅 Lib 消息构造失败：" + player.getName() + " / " + e.getMessage());
+            return false;
         }
     }
 
-    private void sendBungeeConnect(Player player,String lobbyServer) {
+    private boolean sendBungeeConnect(Player player,String lobbyServer) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             DataOutputStream output = new DataOutputStream(bytes);
@@ -86,10 +90,13 @@ public final class ReturnService {
             output.writeUTF(lobbyServer);
             output.flush();
             player.sendPluginMessage(plugin,"BungeeCord",bytes.toByteArray());
+            return true;
         } catch (IOException e) {
             logger.warn("返回大厅 BungeeCord 消息失败：" + player.getName() + " / " + e.getMessage());
+            return false;
         } catch (RuntimeException e) {
             logger.warn("返回大厅 BungeeCord 通道不可用：" + player.getName() + " / " + e.getMessage());
+            return false;
         }
     }
 }

@@ -63,6 +63,8 @@ public class MessageResourceTest {
         assertEquals(Integer.valueOf(2),valueAt(root,"game.waiting-title-interval-seconds"));
         assertEquals("NETHER_STAR",valueAt(root,"waiting-menu.item"));
         assertEquals(Integer.valueOf(4),valueAt(root,"waiting-menu.slot"));
+        assertEquals(Integer.valueOf(0),valueAt(root,"waiting-menu.none-choice-slot"));
+        assertEquals(Boolean.TRUE,valueAt(root,"menus.enabled"));
         assertEquals(Boolean.TRUE,valueAt(root,"sidebar.enabled"));
         assertEquals("moboxgame.hunter.role.vip-priority",valueAt(root,"roles.vip-priority-permission"));
         assertEquals(Integer.valueOf(1),valueAt(root,"sidebar.refresh-seconds"));
@@ -87,7 +89,9 @@ public class MessageResourceTest {
         assertTrue(depends.contains("MoBoxGame-Lib"));
         @SuppressWarnings("unchecked")
         java.util.List<String> softDepends = (java.util.List<String>) valueAt(root,"softdepend");
+        assertTrue(softDepends.contains("MoBoxGame-Menu"));
         assertTrue(softDepends.contains("MoBoxGame-Tab"));
+        assertEquals("0.2.0",valueAt(root,"version"));
     }
 
     @Test
@@ -100,6 +104,10 @@ public class MessageResourceTest {
         Pattern tabDependency = Pattern.compile(
                 "(?s)<artifactId>MoBoxGame-Tab</artifactId>\\s*<version>[^<]+</version>\\s*<scope>provided</scope>");
         assertTrue(tabDependency.matcher(pom).find());
+        Pattern menuDependency = Pattern.compile(
+                "(?s)<artifactId>MoBoxGame-Menu</artifactId>\\s*<version>[^<]+</version>\\s*<scope>provided</scope>");
+        assertTrue(menuDependency.matcher(pom).find());
+        assertTrue(pom.contains("<version>0.2.0</version>"));
         assertFalse(pom.contains("maven-" + "shade-plugin"));
         assertFalse(pom.contains("snake" + "yaml"));
         assertFalse(pom.contains("org." + "yaml"));

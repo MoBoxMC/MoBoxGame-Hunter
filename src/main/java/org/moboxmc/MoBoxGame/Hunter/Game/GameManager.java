@@ -12,8 +12,6 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -22,7 +20,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.moboxmc.MoBoxGame.Hunter.Config.HunterConfig;
 import org.moboxmc.MoBoxGame.Hunter.Integration.LevelScoreHook;
-import org.moboxmc.MoBoxGame.Hunter.Menu.PreferenceMenuService;
+import org.moboxmc.MoBoxGame.Hunter.Menu.HunterMenuGateway;
 import org.moboxmc.MoBoxGame.Hunter.Model.GamePlayer;
 import org.moboxmc.MoBoxGame.Hunter.Model.PlayerSnapshot;
 import org.moboxmc.MoBoxGame.Hunter.Service.CompassService;
@@ -77,7 +75,7 @@ public final class GameManager {
     private final ReturnService returnService;
     private final PlayerStateService playerState;
     private final ScoreService scoreService;
-    private final PreferenceMenuService preferenceMenu;
+    private HunterMenuGateway preferenceMenu;
     private final SidebarService sidebar;
     private final LevelScoreHook levelHook;
     private final Random random;
@@ -106,7 +104,7 @@ public final class GameManager {
     public GameManager(LibApi lib,LibLogger logger,LibScheduler scheduler,MessageService messages,HunterConfig config,SpawnService spawns,
                        WorldRuleService worldRules,CompassService compass,RadarService radar,
                        ReturnService returnService,PlayerStateService playerState,ScoreService scoreService,
-                       PreferenceMenuService preferenceMenu,SidebarService sidebar,LevelScoreHook levelHook) {
+                       HunterMenuGateway preferenceMenu,SidebarService sidebar,LevelScoreHook levelHook) {
         this.lib = lib;
         this.logger = logger;
         this.scheduler = scheduler;
@@ -143,6 +141,21 @@ public final class GameManager {
         logger().info("猎人游戏房间已启动：" + config.getRoomId() + " / " + config.getMapId());
     }
 
+    public void setMenuGateway(HunterMenuGateway menuGateway) {
+        if (menuGateway != null) {
+            this.preferenceMenu = menuGateway;
+        }
+    }
+
+    public void clearWaitingMenuItems() {
+        for (GamePlayer gamePlayer : players.values()) {
+            Player player = gamePlayer.getOnlinePlayer();
+            if (player != null) {
+                preferenceMenu.removeWaitingItem(player);
+            }
+        }
+    }
+
     public void shutdown() {
         if (tickTask != null) {
             tickTask.cancel();
@@ -171,9 +184,9 @@ public final class GameManager {
             for (GamePlayer gamePlayer : players.values()) {
                 Player player = gamePlayer.getOnlinePlayer();
                 if (player != null && gamePlayer.isOnline() && !gamePlayer.isSpectatorOnly()) {
-                    preferenceMenu.remove(player);
+                    preferenceMenu.removeWaitingItem(player);
                     if (newConfig.isPreferenceMenuEnabled()) {
-                        preferenceMenu.give(player,newConfig,gamePlayer);
+                        preferenceMenu.giveWaitingItem(player,newConfig,gamePlayer);
                     }
                 }
             }
@@ -413,7 +426,7 @@ public final class GameManager {
             if (player == null) {
                 continue;
             }
-            preferenceMenu.remove(player);
+            preferenceMenu.removeWaitingItem(player);
             playerState.clearForGame(player,GameMode.SURVIVAL);
             Location spawn = spawns.roleSpawn(gamePlayer.getRole(),config);
             if (spawn != null) {
@@ -579,12 +592,40 @@ public final class GameManager {
         if (gamePlayer == null || gamePlayer.isVoluntaryLeave()) {
             return;
         }
+        handleActiveLeave(gamePlayer,reason);
+    }
+
+    /**
+     * 从玩家菜单主动离开当前对局并请求 Proxy 返回大厅。
+     *
+     * 主动离开不会建立 RECONNECTING 状态；等待/倒计时阶段直接退出人数统计，
+     * 运行阶段立即标记淘汰并刷新胜负判定。
+     */
+    public boolean requestReturnToLobby(Player player) {
+        if (player == null || !player.isOnline() || !config.isReturnEnabled()) {
+            return false;
+        }
+        GamePlayer gamePlayer = players.get(player.getUniqueId());
+        if (gamePlayer == null) {
+            return false;
+        }
+        if (!gamePlayer.isVoluntaryLeave()) {
+            handleActiveLeave(gamePlayer,"menu");
+        }
+        if (!player.isOnline()) {
+            return false;
+        }
+        return returnService.returnPlayer(player,config,"menu");
+    }
+
+    private void handleActiveLeave(GamePlayer gamePlayer,String reason) {
+        UUID playerId = gamePlayer.getUuid();
         Map<String,Object> placeholders = new HashMap<String,Object>();
         placeholders.put("player",gamePlayer.getName());
         placeholders.put("reason",reason == null ? "active-leave" : reason);
         broadcast("reconnect.active-leave",placeholders);
         if (state == HunterState.WAITING || state == HunterState.COUNTDOWN) {
-            preferenceMenu.remove(gamePlayer.getOnlinePlayer());
+            preferenceMenu.removeWaitingItem(gamePlayer.getOnlinePlayer());
             sidebar.remove(gamePlayer.getOnlinePlayer());
             players.remove(playerId);
             Player online = gamePlayer.getOnlinePlayer();
@@ -702,7 +743,7 @@ public final class GameManager {
         placeholders.put("online",String.valueOf(countOnlineWaitingPlayers()));
         placeholders.put("max",String.valueOf(config.getMaxPlayers()));
         broadcast("wait.join",placeholders);
-        preferenceMenu.give(player,config,existing);
+        preferenceMenu.giveWaitingItem(player,config,existing);
         long now = System.currentTimeMillis();
         if (state == HunterState.COUNTDOWN && applyCountdownAcceleration(countOnlineWaitingPlayers())) {
             waitingTitleDirty = false;
@@ -723,7 +764,7 @@ public final class GameManager {
             return;
         }
         if (state == HunterState.WAITING || state == HunterState.COUNTDOWN) {
-            preferenceMenu.remove(player);
+            preferenceMenu.removeWaitingItem(player);
             sidebar.remove(player);
             players.remove(player.getUniqueId());
             if (gamePlayer.getSnapshot() != null) {
@@ -806,7 +847,7 @@ public final class GameManager {
             gamePlayer.getGameSnapshot().restore(player);
             gamePlayer.setGameSnapshot(null);
         } else {
-            preferenceMenu.remove(player);
+            preferenceMenu.removeWaitingItem(player);
             playerState.clearForGame(player,GameMode.SURVIVAL);
         }
         Location target = gamePlayer.getLastLocation();
@@ -1111,12 +1152,12 @@ public final class GameManager {
     }
 
     public void onInteract(PlayerInteractEvent event) {
-        if (preferenceMenu.isMenuToken(event.getItem())) {
+        if (preferenceMenu.isWaitingItem(event.getItem())) {
             event.setCancelled(true);
             GamePlayer gamePlayer = players.get(event.getPlayer().getUniqueId());
             if (gamePlayer != null && (state == HunterState.WAITING || state == HunterState.COUNTDOWN)
                     && event.getAction().name().contains("RIGHT_CLICK")) {
-                preferenceMenu.open(event.getPlayer(),config,gamePlayer);
+                preferenceMenu.openPreferences(event.getPlayer());
             }
             return;
         }
@@ -1130,31 +1171,15 @@ public final class GameManager {
         }
     }
 
-    public void onInventoryClick(InventoryClickEvent event) {
-        RolePreference preference = preferenceMenu.handleClick(event);
-        if (preference == null || !(event.getWhoClicked() instanceof Player)) {
-            return;
-        }
-        Player player = (Player) event.getWhoClicked();
-        if (setPreferredRole(player,preference)) {
-            GamePlayer gamePlayer = players.get(player.getUniqueId());
-            preferenceMenu.playSelected(player);
-            if (gamePlayer != null) {
-                preferenceMenu.open(player,config,gamePlayer);
-            }
-        }
-    }
-
-    public void onInventoryDrag(InventoryDragEvent event) {
-        preferenceMenu.handleDrag(event);
-    }
-
     public void onDrop(PlayerDropItemEvent event) {
-        preferenceMenu.handleDrop(event);
+        if (preferenceMenu.isWaitingItem(event.getItemDrop().getItemStack())) {
+            event.setCancelled(true);
+        }
     }
 
     public void onSwapHands(PlayerSwapHandItemsEvent event) {
-        if (preferenceMenu.isMenuToken(event.getMainHandItem()) || preferenceMenu.isMenuToken(event.getOffHandItem())) {
+        if (preferenceMenu.isWaitingItem(event.getMainHandItem())
+                || preferenceMenu.isWaitingItem(event.getOffHandItem())) {
             event.setCancelled(true);
         }
     }
@@ -1168,7 +1193,8 @@ public final class GameManager {
             return false;
         }
         gamePlayer.setPreferredRole(preference);
-        preferenceMenu.refreshToken(player,config,gamePlayer);
+        preferenceMenu.removeWaitingItem(player);
+        preferenceMenu.giveWaitingItem(player,config,gamePlayer);
         Map<String,Object> placeholders = new HashMap<String,Object>();
         placeholders.put("role",messages.get(preference == RolePreference.HUNTER ? "waiting-menu.current-hunter"
                 : preference == RolePreference.RUNNER ? "waiting-menu.current-runner" : "waiting-menu.current-none"));
@@ -1254,7 +1280,7 @@ public final class GameManager {
             gamePlayer.setRole(role);
             gamePlayer.setSpectatorOnly(false);
             gamePlayer.setStatus(PlayerStatus.ALIVE);
-            preferenceMenu.remove(player);
+            preferenceMenu.removeWaitingItem(player);
             playerState.clearForGame(player,GameMode.SURVIVAL);
             Location spawn = spawns.roleSpawn(role,config);
             if (spawn != null) {
@@ -1464,7 +1490,7 @@ public final class GameManager {
                 player.teleport(wait);
             }
             player.setInvulnerable(true);
-            preferenceMenu.give(player,config,gamePlayer);
+            preferenceMenu.giveWaitingItem(player,config,gamePlayer);
         }
         waitingTitleDirty = true;
         refreshWaitingTitles(System.currentTimeMillis(),true);

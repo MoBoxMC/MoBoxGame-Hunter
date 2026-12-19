@@ -92,6 +92,123 @@ waiting-menu:
   selected-message: "&a已将期望角色设为：&f{role}"
   closed-message: "&7已关闭角色偏好菜单"
 
+# 通用箱子菜单统一由 MoBoxGame-Menu 绘制。菜单物品的显示名和 Lore 支持
+# Menu 上下文占位符：{state}、{role}、{status}、{online}、{max}、{match}。
+menus:
+  unavailable: "&c菜单服务不可用，请联系管理员安装或更新 MoBoxGame-Menu。"
+  disabled: "&e管理员已关闭 Hunter 菜单。"
+  waiting-slot-occupied: "&c等待菜单快捷栏槽位已被占用，暂时无法打开角色偏好。"
+  preference-closed: "&c当前阶段不能修改期望角色。"
+  refresh-failed: "&c菜单刷新失败，请重新打开。"
+  previous-name: "&e上一页"
+  next-name: "&e下一页"
+  back-name: "&e返回"
+  back-lore:
+    - "&7返回上一级菜单"
+  close-name: "&c关闭"
+  close-lore:
+    - "&7关闭当前菜单"
+  main:
+    title: "&8猎人游戏菜单"
+    identity-name: "&b你的身份"
+    identity-lore:
+      - "&7状态：&f{state}"
+      - "&7身份：{role_colored}"
+      - "&7生存：&f{status}"
+      - "&7Match：&f{match}"
+    team-name: "&b队伍与名单"
+    team-lore:
+      - "&7查看当前比赛全部玩家"
+      - "&7支持分页浏览"
+    preference-name: "&b期望角色"
+    preference-lore:
+      - "&7当前选择：&f{preference}"
+      - "&7仅在等待/倒计时阶段有效"
+    spectator-name: "&b观战与返回"
+    spectator-lore:
+      - "&7查看观战状态"
+      - "&7主动离开并返回大厅"
+    admin-name: "&6管理员调试"
+    admin-lore:
+      - "&7查看状态并执行调试操作"
+  preference:
+    title: "&8选择期望角色"
+    hunter-name: "&c期望成为猎人"
+    hunter-lore:
+      - "&7偏好猎人阵营"
+      - "&8最终分配仍受配额限制"
+    runner-name: "&a期望成为逃亡者"
+    runner-lore:
+      - "&7偏好逃亡者阵营"
+      - "&8最终分配仍受配额限制"
+    none-name: "&7保持未选择"
+    none-lore:
+      - "&7不占用 VIP 优先名额"
+      - "&8由系统按配额分配"
+    selected: "&a当前选择"
+    not-selected: "&7点击选择"
+  team:
+    title: "&8队伍与身份"
+    player-name: "&b{target}"
+    player-lore:
+      - "&7身份：&f{target_role}"
+      - "&7状态：&f{target_status}"
+    empty-name: "&7暂无玩家"
+    empty-lore:
+      - "&8等待玩家加入"
+  spectator:
+    title: "&8观战与返回大厅"
+    status-name: "&b当前状态"
+    status-lore:
+      - "&7房间：&f{state}"
+      - "&7身份：{role_colored}"
+      - "&7人数：&f{online}&7/&f{max}"
+      - "&7Match：&f{match}"
+    return-name: "&a返回大厅"
+    return-lore:
+      - "&7主动离开当前对局"
+      - "&7不会进入断线重连状态"
+    return-unavailable: "&c当前无法返回大厅：请确认对局仍在进行且返回功能已启用。"
+  admin:
+    title: "&8Hunter 管理员调试"
+    status-name: "&b状态概览"
+    status-lore:
+      - "&7状态：&f{state}"
+      - "&7Match：&f{match}"
+      - "&7玩家：&f{online}&7/&f{max}"
+      - "&7倒计时：&f{timer}s"
+    start-name: "&a开始游戏"
+    start-lore:
+      - "&7立即开始当前对局"
+    stop-name: "&c终止游戏"
+    stop-lore:
+      - "&7终止当前运行中的对局"
+    skip-name: "&e跳过倒计时"
+    skip-lore:
+      - "&7推进等待或结算倒计时"
+    hunters-win-name: "&c强制猎人胜利"
+    hunters-win-lore:
+      - "&7仅在运行阶段有效"
+    runners-win-name: "&a强制逃亡者胜利"
+    runners-win-lore:
+      - "&7仅在运行阶段有效"
+    compass-name: "&b重置指南针冷却"
+    compass-lore:
+      - "&7重置自己的指南针冷却"
+    hunter-spawn-name: "&c猎人出生点"
+    hunter-spawn-lore:
+      - "&7传送到猎人出生点"
+    runner-spawn-name: "&a逃亡者出生点"
+    runner-spawn-lore:
+      - "&7传送到逃亡者出生点"
+    spectator-spawn-name: "&7观战出生点"
+    spectator-spawn-lore:
+      - "&7传送到观战出生点"
+    return-name: "&e全员返回大厅"
+    return-lore:
+      - "&7恢复玩家状态并请求返回大厅"
+    action-unavailable: "&c当前阶段不能执行这个调试操作。"
+
 tab:
   role:
     hunter: "猎人"
@@ -175,7 +292,9 @@ command:
   help-header: "&8&m-------- &b猎人游戏命令 &8&m--------"
   help-player: "&e/hunter status &7查看房间状态"
   help-list: "&e/hunter list &7查看本局玩家"
+  help-menu: "&e/hunter menu|preferences|team|spectator &7打开对应菜单"
   help-admin: "&e/hunter start|stop|skip|role|reload|debug &7管理员命令"
+  help-admin-menu: "&e/hunter admin &7打开管理员调试菜单"
   status: "&7状态：&b{state} &8| &7Match：&b{match} &8| &7玩家：&b{online}&7/&b{max} &8| &7倒计时：&b{timer}s"
   list-header: "&8&m-------- &b本局名单 &8&m--------"
   list-player: "&7- &f{player} &8[&b{role}&8] &7{status}"

@@ -2,6 +2,8 @@
 
 MoBoxGame 猎人游戏插件，面向 Spigot 1.16.1，单服务器单房间。
 
+当前发布版本：`0.2.0`。
+
 玩家分为猎人与逃亡者。逃亡者需要在猎人的追击下进入末地并击杀末影龙；猎人需要阻止逃亡者，并通过消灭全部逃亡者获胜。
 
 ## 玩法
@@ -31,6 +33,7 @@ MoBoxGame 猎人游戏插件，面向 Spigot 1.16.1，单服务器单房间。
 | 服务端 | Spigot 1.16.1 |
 | Java | Java 8 |
 | 必需插件 | MoBoxGame-Lib |
+| 菜单插件 | MoBoxGame-Menu（未安装时 Hunter 游戏主流程仍可用，但 GUI 入口禁用） |
 | 可选积分插件 | MoBoxGame-Level |
 | 可选 Tab 插件 | MoBoxGame-Tab（用于身份占位符） |
 | 可选 VIP 插件 | MoBoxGame-VIP |
@@ -45,11 +48,12 @@ MoBoxGame 猎人游戏插件，面向 Spigot 1.16.1，单服务器单房间。
 
 1. 在 Spigot 1.16.1 服务端安装 Java 8。
 2. 将共享插件 `MoBoxGame-Lib-Spigot` 放入 `plugins/`。
-3. 将 `MoBoxGame-Hunter.jar` 放入同一个 `plugins/`。
-4. 可选安装 `MoBoxGame-Level` 和 `MoBoxGame-VIP`。
-5. 启动服务器，确认 Hunter 正常启用。
-6. 修改 `plugins/MoBoxGame-Hunter/config.yml` 和 `messages.yml`。
-7. 配置完成后重启服务器或执行 `/hunter reload`。
+3. 将 `MoBoxGame-Menu.jar` 放入同一个 `plugins/`，用于角色偏好、身份/队伍、观战/返回和管理员调试菜单。
+4. 将 `MoBoxGame-Hunter.jar` 放入同一个 `plugins/`。
+5. 可选安装 `MoBoxGame-Level`、`MoBoxGame-VIP` 和 `MoBoxGame-Tab`。
+6. 启动服务器，确认 Hunter 正常启用。
+7. 修改 `plugins/MoBoxGame-Hunter/config.yml` 和 `messages.yml`。
+8. 配置完成后重启服务器或执行 `/hunter reload`。
 
 Hunter 依赖共享 Lib 插件。缺少 `MoBoxGame-Lib` 时 Hunter 不会启动。
 
@@ -71,6 +75,7 @@ plugins/MoBoxGame-Hunter/messages.yml
 | `room` | 房间号、游戏 ID、地图 ID 和显示名 |
 | `game` | 人数、等待、倒计时、保护、结算和重置时间 |
 | `roles` | 逃亡者与猎人比例 |
+| `menus` | Hunter 全部箱子菜单总开关 |
 | `waiting-menu` | 等待阶段期望角色菜单物品、槽位和选项物品 |
 | `sidebar` | 玩家个人侧边栏开关和刷新间隔 |
 | `spawns` | 等待点、观察点、猎人出生点和逃亡者出生点 |
@@ -111,6 +116,22 @@ plugins/MoBoxGame-Hunter/messages.yml
 
 `room.id`、`room.game-id`、`room.map-id` 会进入 MOTD 机器行，建议使用受控短标识。
 
+## 通用菜单
+
+Hunter 的箱子菜单统一由 `MoBoxGame-Menu` 提供，Hunter 只负责游戏状态和按钮业务。菜单打开、点击、拖拽、Shift 点击、数字键、关闭清理、分页和返回栈由 Menu 插件统一保护。
+
+| 菜单 | 入口 | 说明 |
+|---|---|---|
+| 主菜单 | `/hunter menu` 或等待期快捷栏右键 | 身份、偏好、观战和管理员入口 |
+| 期望角色 | `/hunter preferences` 或主菜单 | 选择猎人、逃亡者或保持未选择 |
+| 队伍与身份 | `/hunter team` 或主菜单 | 分页查看本局玩家角色和状态 |
+| 观战与返回 | `/hunter spectator` 或主菜单 | 查看观战状态并主动返回大厅 |
+| 管理员调试 | `/hunter admin` 或主菜单 | 开始、终止、跳过、胜负、指南针和出生点调试 |
+
+等待期快捷栏物品由 `waiting-menu.item` 和 `waiting-menu.slot` 配置；菜单三个选项槽位分别由 `waiting-menu.hunter-choice-slot`、`waiting-menu.runner-choice-slot` 和 `waiting-menu.none-choice-slot` 配置。`menus.enabled: false` 时不发放菜单物品并禁用所有 GUI 入口，但倒计时、角色分配和游戏流程不受影响。
+
+如果 `MoBoxGame-Menu` 未安装、未提供 `MenuApi` 或 API 版本不兼容，Hunter 会记录警告并安全禁用所有 GUI 和等待菜单物品，不会伪造箱子界面。
+
 ## 命令
 
 根命令为 `/hunter`，别名为 `/mbh`。
@@ -120,6 +141,11 @@ plugins/MoBoxGame-Hunter/messages.yml
 | `/hunter help` | `moboxgame.hunter.play` | true | 查看命令帮助 |
 | `/hunter status` | `moboxgame.hunter.play` | true | 查看房间状态、当前 matchId 和倒计时 |
 | `/hunter list` | `moboxgame.hunter.play` | true | 查看本局玩家、角色和状态 |
+| `/hunter menu` | `moboxgame.hunter.play` | true | 打开 Hunter 主菜单 |
+| `/hunter preferences` | `moboxgame.hunter.play` | true | 打开期望角色菜单（仅等待/倒计时） |
+| `/hunter team` | `moboxgame.hunter.play` | true | 打开队伍与身份菜单 |
+| `/hunter spectator` | `moboxgame.hunter.play` | true | 打开观战与返回大厅菜单 |
+| `/hunter admin` | `moboxgame.hunter.admin` | op | 打开管理员调试菜单 |
 | `/hunter start` | `moboxgame.hunter.admin` | op | 强制开始游戏 |
 | `/hunter stop` | `moboxgame.hunter.admin` | op | 终止当前游戏 |
 | `/hunter skip` | `moboxgame.hunter.admin` | op | 跳过当前倒计时或结算 |
@@ -236,7 +262,10 @@ sidebar:
 安全配置可通过 `/hunter reload` 重载。正在进行的对局建议在等待阶段重载；协议通道、服务器 ID 和部署拓扑变更需要重启服务器。
 
 ### 等待菜单没有出现
-检查 `waiting-menu.enabled`、快捷栏槽位是否与其他物品冲突，以及玩家是否处于等待或倒计时阶段。
+检查 `menus.enabled`、`waiting-menu.enabled`、快捷栏槽位是否与其他物品冲突，以及玩家是否处于等待或倒计时阶段。确认 `MoBoxGame-Menu` 已启用并成功提供服务；菜单缺失时 Hunter 不会创建伪造 GUI。
+
+### 菜单按钮没有反应
+确认 Menu 插件已加载且控制台没有 `MenuApi` 或 Provider 注册错误。Hunter 会在 `/hunter reload` 时重新注册菜单；若 Menu 仍不可用，GUI 保持禁用并提示管理员。
 
 ### 侧边栏与服务器其他侧边栏冲突
 Hunter 会为每位玩家创建独立 Scoreboard，并在退出、结算和停用时恢复服务器主 Scoreboard。若仍冲突，请确认生产环境没有强制覆盖个人侧边栏。
